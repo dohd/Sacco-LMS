@@ -32,7 +32,7 @@
               <th>LOAN NO#</th>
               <th>LOAN STATUS</th>
               <th>OUTSTANDING</th>
-              <th>SHARES HELD</th>
+              <th>SECURITY HELD</th>
               <th>APPLICATION</th>
             </tr>
           </thead>

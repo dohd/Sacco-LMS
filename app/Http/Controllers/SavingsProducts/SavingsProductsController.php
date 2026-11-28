@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Accounting\ChartOfAccount;
 use App\Models\Savings\SavingsProduct;
 use App\Models\Savings\SavingsAccount;
+use App\Models\Savings\SavingsAccountHold;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -86,6 +87,8 @@ class SavingsProductsController extends Controller
 
         $validated['allows_premature_withdrawal'] = $validated['allows_premature_withdrawal'] ?? null;
         $validated['auto_rollover'] = $validated['auto_rollover'] ?? null;
+        $validated['can_secure_loan'] = $request->boolean('can_secure_loan');
+        $this->validateLoanSecurityProduct($validated);
 
         if ($validated['product_type'] === 'fixed_deposit' && $validated['interest_frequency'] !== 'at_maturity') {
             throw ValidationException::withMessages(['interest_frequency' => 'Fixed-deposit interest is calculated and credited at maturity.']);
@@ -193,6 +196,7 @@ class SavingsProductsController extends Controller
                     'allows_withdrawals' => $validated['allows_withdrawals'],
                     'withdrawal_notice_days' => $validated['withdrawal_notice_days'] ?? 0,
                     'can_secure_loan' => $validated['can_secure_loan'],
+                    'loan_security_slot' => $validated['can_secure_loan'] ? 1 : null,
                     'is_active' => $validated['is_active'],
                 ]); 
 
@@ -292,6 +296,17 @@ class SavingsProductsController extends Controller
 
         $validated['allows_premature_withdrawal'] = $validated['allows_premature_withdrawal'] ?? null;
         $validated['auto_rollover'] = $validated['auto_rollover'] ?? null;
+        $validated['can_secure_loan'] = $request->boolean('can_secure_loan');
+        $this->validateLoanSecurityProduct($validated, $savingsProduct->id);
+
+        if ((!$validated['can_secure_loan'] || empty($validated['is_active'])) && SavingsAccountHold::where('hold_type', 'loan_security')
+            ->where('status', 'active')
+            ->whereHas('account', fn($query) => $query->where('savings_product_id', $savingsProduct->id))
+            ->exists()) {
+            throw ValidationException::withMessages([
+                'can_secure_loan' => 'This product has active loan-security holds and cannot be disabled or deactivated until those loans are repaid or the holds are released.',
+            ]);
+        }
 
         // Product-specific business rules
         if ($validated['allows_premature_withdrawal']) {
@@ -393,6 +408,7 @@ class SavingsProductsController extends Controller
                     'allows_withdrawals' => $validated['allows_withdrawals'],
                     'withdrawal_notice_days' => $validated['withdrawal_notice_days'] ?? 0,
                     'can_secure_loan' => $validated['can_secure_loan'],
+                    'loan_security_slot' => $validated['can_secure_loan'] ? 1 : null,
                     'is_active' => $validated['is_active'],
                 ]); 
             });
@@ -424,5 +440,31 @@ class SavingsProductsController extends Controller
             ->where('is_active', true)
             ->where('is_postable', true)
             ->where('is_control_account', false));
+    }
+
+    /**
+     * Only one compulsory savings product may back guarantor security.
+     */
+    private function validateLoanSecurityProduct(array $validated, ?int $ignoreId = null): void
+    {
+        if (!$validated['can_secure_loan']) {
+            return;
+        }
+
+        if ($validated['product_type'] !== 'compulsory') {
+            throw ValidationException::withMessages([
+                'can_secure_loan' => 'Only a compulsory savings product can secure loans.',
+            ]);
+        }
+
+        $existing = SavingsProduct::where('loan_security_slot', 1)
+            ->when($ignoreId, fn($query) => $query->where('id', '!=', $ignoreId))
+            ->first();
+
+        if ($existing) {
+            throw ValidationException::withMessages([
+                'can_secure_loan' => 'Only one compulsory savings product can be enabled for loan security (' . $existing->name . ').',
+            ]);
+        }
     }
 }

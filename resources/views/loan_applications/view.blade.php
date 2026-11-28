@@ -261,10 +261,18 @@
                     <div class="row">
                         <div class="col-md-4 mb-3">
                             <small class="text-muted d-block">
-                                Total Share Contribution
+                                Share Capital Contribution (Historical)
                             </small>
                             <strong>
                                 KES {{ number_format($application->total_share_contribution, 2) }}
+                            </strong>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <small class="text-muted d-block">
+                                Available Compulsory Savings
+                            </small>
+                            <strong>
+                                KES {{ number_format($application->total_compulsory_savings, 2) }}
                             </strong>
                         </div>
                         <div class="col-md-4 mb-3">
@@ -277,18 +285,10 @@
                         </div>
                         <div class="col-md-4 mb-3">
                             <small class="text-muted d-block">
-                                Monthly Share Contribution
+                                Monthly Savings Contribution
                             </small>
                             <strong>
-                                KES {{ number_format($application->monthly_share_contribution, 2) }}
-                            </strong>
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <small class="text-muted d-block">
-                                Security Shares
-                            </small>
-                            <strong>
-                                KES {{ number_format($application->security_shares, 2) }}
+                                KES {{ number_format($application->monthly_savings_contribution, 2) }}
                             </strong>
                         </div>
                         <div class="col-md-4 mb-3">
@@ -324,7 +324,8 @@
                                         <th>Guarantor</th>
                                         <th>Member No.</th>
                                         <th>National ID</th>
-                                        <th class="text-end">Shares Offered</th>
+                                        <th class="text-end">Borrower Proposed</th>
+                                        <th class="text-end">Guarantor Agreed</th>
                                         <th>Witness</th>
                                         <th>Signature</th>
                                         <th>Status</th>
@@ -350,7 +351,14 @@
                                                 {{ $guarantor->national_id }}
                                             </td>
                                             <td class="text-end">
-                                                KES {{ number_format($guarantor->shares_offered, 2) }}
+                                                KES {{ number_format($guarantor->savings_offered, 2) }}
+                                            </td>
+                                            <td class="text-end">
+                                                @if($guarantor->consented_savings_amount)
+                                                    KES {{ number_format($guarantor->consented_savings_amount, 2) }}
+                                                @else
+                                                    -
+                                                @endif
                                             </td>
                                             <td>
                                                 {{ $guarantor->witness_name ?: '-' }}
@@ -389,6 +397,9 @@
                                                             <option value="accepted">Accepted</option>
                                                             <option value="declined">Declined</option>
                                                         </select>
+                                                        <label class="form-label small mb-0">Amount agreed by guarantor (KES)</label>
+                                                        <input type="number" step="0.01" min="0.01" max="{{ $guarantor->savings_offered }}" name="consented_savings_amount" class="form-control form-control-sm mb-1" value="{{ old('consented_savings_amount', $guarantor->consented_savings_amount) }}">
+                                                        <small class="d-block text-muted mb-1">Cannot exceed the borrower’s proposed amount. The agreed amount is what will be held.</small>
                                                         <input type="file" name="signature" class="form-control form-control-sm mb-1" accept=".jpg,.jpeg,.png,.pdf" title="Signed guarantor consent form">
                                                         <input type="text" name="note" class="form-control form-control-sm mb-1" placeholder="Note (required if declined)">
                                                         <button type="submit" class="btn btn-sm btn-outline-primary">Record response</button>
@@ -404,7 +415,7 @@
                                                                     <option value="{{ $candidate->id }}">{{ $candidate->full_name }} ({{ $candidate->membership_number }})</option>
                                                                 @endforeach
                                                             </select>
-                                                            <input type="number" step="0.01" min="0.01" name="shares_offered" class="form-control form-control-sm mb-1" placeholder="Shares offered" value="{{ $guarantor->held_amount }}" required>
+                                                            <input type="number" step="0.01" min="0.01" name="savings_offered" class="form-control form-control-sm mb-1" placeholder="Compulsory savings pledged" value="{{ $guarantor->held_amount }}" required>
                                                             <input type="text" name="witness_name" class="form-control form-control-sm mb-1" placeholder="Witness name">
                                                             <input type="file" name="signature" class="form-control form-control-sm mb-1" accept=".jpg,.jpeg,.png,.pdf" required>
                                                             <button type="submit" class="btn btn-sm btn-warning">Replace guarantor</button>
@@ -421,7 +432,10 @@
                                             Total Guarantor Security
                                         </th>
                                         <th class="text-end">
-                                            KES {{ number_format($application->guarantors->sum('shares_offered'), 2) }}
+                                            KES {{ number_format($application->guarantors->sum('savings_offered'), 2) }}
+                                        </th>
+                                        <th class="text-end">
+                                            KES {{ number_format($application->guarantors->whereIn('status', ['accepted', 'held'])->sum('consented_savings_amount'), 2) }}
                                         </th>
                                         <th colspan="3"></th>
                                         <th class="text-end">KES {{ number_format($application->guarantors->sum('held_amount'), 2) }}</th>
@@ -820,7 +834,7 @@
                         Guarantor Security
                     </small>
                     <strong>
-                        KES {{ number_format($application->guarantors->sum('shares_offered'), 2) }}
+                        KES {{ number_format($application->guarantors->whereIn('status', ['accepted', 'held'])->sum('consented_savings_amount'), 2) }}
                     </strong>
                     @if(optional($application->loanProduct)->requires_guarantors)
                         @php
@@ -829,7 +843,7 @@
                                 (($application->loanProduct->minimum_guarantor_coverage_percentage ?? 0) / 100);
                             $actualCoverage =
                                 $application->amount_requested > 0
-                                ? ($application->guarantors->sum('shares_offered') / $application->amount_requested) * 100
+                                ? ($application->guarantors->whereIn('status', ['accepted', 'held'])->sum('consented_savings_amount') / $application->amount_requested) * 100
                                 : 0;
                         @endphp
                         <div class="mt-2">

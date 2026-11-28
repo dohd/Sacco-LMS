@@ -74,6 +74,11 @@ class SavingsAccount extends Model
         return $this->hasMany(SavingsFixedDepositMaturity::class)->orderByDesc('maturity_date');
     }
 
+    public function holds()
+    {
+        return $this->hasMany(SavingsAccountHold::class, 'savings_account_id');
+    }
+
     public function openedBy()
     {
         return $this->belongsTo(User::class, 'opened_by');

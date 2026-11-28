@@ -68,7 +68,6 @@ class ShareProductsController extends Controller
             'dividend_eligible' => ['nullable', 'boolean'],
             'allows_transfer' => ['nullable', 'boolean'],
             'allows_redemption' => ['nullable', 'boolean'],
-            'can_secure_loan' => ['nullable', 'boolean'],
         ]);
 
         try {
@@ -137,7 +136,6 @@ class ShareProductsController extends Controller
                     'dividend_eligible' => $request->boolean('dividend_eligible'),
                     'allows_transfer' => $request->boolean('allows_transfer'),
                     'allows_redemption' => $request->boolean('allows_redemption'),
-                    'can_secure_loan' => $request->boolean('can_secure_loan'),
                 ]);
 
                 return $product;
@@ -220,7 +218,6 @@ class ShareProductsController extends Controller
             'dividend_eligible' => ['nullable', 'boolean'],
             'allows_transfer' => ['nullable', 'boolean'],
             'allows_redemption' => ['nullable', 'boolean'],
-            'can_secure_loan' => ['nullable', 'boolean'],
         ]);
 
         try {
@@ -289,7 +286,6 @@ class ShareProductsController extends Controller
                     'dividend_eligible' => $request->boolean('dividend_eligible'),
                     'allows_transfer' => $request->boolean('allows_transfer'),
                     'allows_redemption' => $request->boolean('allows_redemption'),
-                    'can_secure_loan' => $request->boolean('can_secure_loan'),
                 ]);
             });
 

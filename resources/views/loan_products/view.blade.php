@@ -189,20 +189,20 @@
                         </div>
 
                         <div class="col-md-4 mb-3">
-                            <small class="text-muted d-block">Minimum Share Contribution</small>
-                            <strong>KES {{ number_format($loanProduct->minimum_share_contribution, 2) }}</strong>
+                            <small class="text-muted d-block">Minimum Compulsory Savings Balance</small>
+                            <strong>KES {{ number_format($loanProduct->minimum_savings_balance, 2) }}</strong>
                         </div>
 
                         <div class="col-md-4 mb-3">
-                            <small class="text-muted d-block">Minimum Monthly Contribution</small>
+                            <small class="text-muted d-block">Minimum Monthly Savings Contribution</small>
                             <strong>KES {{ number_format($loanProduct->minimum_monthly_contribution, 2) }}</strong>
                         </div>
 
                         <div class="col-md-4 mb-3">
-                            <small class="text-muted d-block">Share Multiplier</small>
+                            <small class="text-muted d-block">Savings Multiplier</small>
                             <strong>
-                                {{ $loanProduct->share_multiplier !== null
-                                    ? number_format($loanProduct->share_multiplier, 2) . ' ×'
+                                {{ $loanProduct->savings_multiplier !== null
+                                    ? number_format($loanProduct->savings_multiplier, 2) . ' ×'
                                     : '-' }}
                             </strong>
                         </div>

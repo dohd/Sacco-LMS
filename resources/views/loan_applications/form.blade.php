@@ -32,9 +32,9 @@
                                     data-name="{{ $currentMemberName }}"
                                     data-number="{{ $currentMember->membership_number ?? '' }}"
                                     data-national-id="{{ $currentMember->national_id ?? '' }}"
-                                    data-shares="{{ $currentMember->total_share_contribution ?? 0 }}"
+                                    data-compulsory-savings="{{ $currentMember->total_compulsory_savings ?? 0 }}"
                                     data-outstanding="{{ $currentMember->outstanding_loan_balance ?? 0 }}"
-                                    data-monthly-contribution="{{ $currentMember->monthly_share_contribution ?? 0 }}"
+                                    data-monthly-savings="{{ $currentMember->monthly_savings_contribution ?? 0 }}"
                                     selected>
                                     {{ $currentMember->membership_number ?? $currentMember->id }} - {{ $currentMemberName }}
                                 </option>
@@ -49,9 +49,9 @@
                                     data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
                                     data-number="{{ $member->membership_number ?? '' }}"
                                     data-national-id="{{ $member->national_id ?? '' }}"
-                                    data-shares="{{ $member->total_share_contribution ?? 0 }}"
+                                    data-compulsory-savings="{{ $member->total_compulsory_savings ?? 0 }}"
                                     data-outstanding="{{ $member->outstanding_loan_balance ?? 0 }}"
-                                    data-monthly-contribution="{{ $member->monthly_share_contribution ?? 0 }}"
+                                    data-monthly-savings="{{ $member->monthly_savings_contribution ?? 0 }}"
                                     {{ old('member_id') == $member->id ? 'selected' : '' }}>
                                     {{ $member->membership_number ?? $member->id }} -
                                     {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
@@ -84,9 +84,9 @@
                                     data-max-guarantors="{{ $product->maximum_guarantors }}"
                                     data-guarantor-coverage="{{ $product->minimum_guarantor_coverage_percentage }}"
                                     data-min-membership="{{ $product->minimum_membership_months }}"
-                                    data-min-shares="{{ $product->minimum_share_contribution }}"
+                                    data-min-savings="{{ $product->minimum_savings_balance }}"
                                     data-min-monthly="{{ $product->minimum_monthly_contribution }}"
-                                    data-share-multiplier="{{ $product->share_multiplier }}"
+                                    data-savings-multiplier="{{ $product->savings_multiplier }}"
                                     data-application-fee="{{ $product->application_fee }}"
                                     data-processing-fee="{{ $product->processing_fee_percentage }}"
                                     data-insurance-fee="{{ $product->insurance_fee_percentage }}"
@@ -257,11 +257,11 @@
 
                 <div class="row">
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Total Share Contribution</label>
+                        <label class="form-label">Available Compulsory Savings</label>
                         <div class="input-group">
                             <span class="input-group-text">KES</span>
-                            <input type="number" name="total_share_contribution" id="total_share_contribution"
-                                class="form-control text-end bg-light" value="{{ old('total_share_contribution', 0) }}" readonly>
+                            <input type="number" name="total_compulsory_savings" id="total_compulsory_savings"
+                                class="form-control text-end bg-light" value="{{ old('total_compulsory_savings', 0) }}" readonly>
                         </div>
                     </div>
 
@@ -275,11 +275,11 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Monthly Share Contribution</label>
+                        <label class="form-label">Monthly Savings Contribution</label>
                         <div class="input-group">
                             <span class="input-group-text">KES</span>
-                            <input type="number" name="monthly_share_contribution" id="monthly_share_contribution"
-                                class="form-control text-end bg-light" value="{{ old('monthly_share_contribution', 0) }}" readonly>
+                            <input type="number" name="monthly_savings_contribution" id="monthly_savings_contribution"
+                                class="form-control text-end bg-light" value="{{ old('monthly_savings_contribution', 0) }}" readonly>
                         </div>
                     </div>
                 </div>
@@ -321,7 +321,7 @@
                                                 data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
                                                 data-number="{{ $member->membership_number ?? '' }}"
                                                 data-national-id="{{ $member->national_id ?? '' }}"
-                                                data-shares="{{ $member->total_share_contribution ?? 0 }}"
+                                                data-savings="{{ $member->total_compulsory_savings ?? 0 }}"
                                                 {{ ($guarantor['member_id'] ?? '') == $member->id ? 'selected' : '' }}>
                                                 {{ $member->membership_number ?? $member->id }} -
                                                 {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
@@ -352,20 +352,20 @@
                                 </div>
 
                                 <div class="col-md-4 mb-3">
-                                    <label class="form-label">Available Shares</label>
+                                    <label class="form-label">Available Compulsory Savings</label>
                                     <div class="input-group">
                                         <span class="input-group-text">KES</span>
-                                        <input type="number" class="form-control guarantor-available-shares bg-light" readonly>
+                                        <input type="number" class="form-control guarantor-available-savings bg-light" readonly>
                                     </div>
                                 </div>
 
                                 <div class="col-md-4 mb-3">
-                                    <label class="form-label">Shares Offered <span class="text-danger">*</span></label>
+                                    <label class="form-label">Compulsory Savings Pledged <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <span class="input-group-text">KES</span>
-                                        <input type="number" name="guarantors[{{ $i }}][shares_offered]"
-                                            class="form-control guarantor-shares" min="0" step="0.01"
-                                            value="{{ $guarantor['shares_offered'] ?? 0 }}">
+                                        <input type="number" name="guarantors[{{ $i }}][savings_offered]"
+                                            class="form-control guarantor-savings" min="0" step="0.01"
+                                            value="{{ $guarantor['savings_offered'] ?? 0 }}">
                                     </div>
                                 </div>
 
@@ -394,7 +394,7 @@
                         </div>
 
                         <div class="col-md-3">
-                            <small class="text-muted d-block">Total Guaranteed</small>
+                            <small class="text-muted d-block">Total Savings Pledged</small>
                             <strong id="totalGuaranteed">KES 0.00</strong>
                         </div>
 
@@ -419,7 +419,7 @@
             <div class="card-header d-flex justify-content-between align-items-center">
                 <div>
                     <h5 class="mb-0">Loan Security / Collateral</h5>
-                    <small class="text-muted">Shares and additional collateral offered against the loan</small>
+                    <small class="text-muted">Additional collateral recorded for the loan</small>
                 </div>
 
                 <button type="button" class="btn btn-sm btn-outline-primary" id="addSecurity">
@@ -442,8 +442,7 @@
                                     <label class="form-label">Security Type <span class="text-danger">*</span></label>
                                     <select name="securities[{{ $i }}][security_type]" class="form-select">
                                         <option value="">Select</option>
-                                        <option value="pledged_shares" {{ ($security['security_type'] ?? '') === 'pledged_shares' ? 'selected' : '' }}>Pledged Shares</option>
-                                        <option value="additional_collateral" {{ ($security['security_type'] ?? '') === 'additional_collateral' ? 'selected' : '' }}>Additional Collateral</option>
+                    <option value="additional_collateral" {{ ($security['security_type'] ?? '') === 'additional_collateral' ? 'selected' : '' }}>Additional Collateral</option>
                                     </select>
                                 </div>
 
@@ -720,7 +719,7 @@
                             data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
                             data-number="{{ $member->membership_number ?? '' }}"
                             data-national-id="{{ $member->national_id ?? '' }}"
-                            data-shares="{{ $member->total_share_contribution ?? 0 }}">
+                            data-savings="{{ $member->total_compulsory_savings ?? 0 }}">
                             {{ $member->membership_number ?? $member->id }} -
                             {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
                         </option>
@@ -744,18 +743,18 @@
             </div>
 
             <div class="col-md-4 mb-3">
-                <label class="form-label">Available Shares</label>
+                <label class="form-label">Available Compulsory Savings</label>
                 <div class="input-group">
                     <span class="input-group-text">KES</span>
-                    <input type="number" class="form-control guarantor-available-shares bg-light" readonly>
+                    <input type="number" class="form-control guarantor-available-savings bg-light" readonly>
                 </div>
             </div>
 
             <div class="col-md-4 mb-3">
-                <label class="form-label">Shares Offered <span class="text-danger">*</span></label>
+                <label class="form-label">Compulsory Savings Pledged <span class="text-danger">*</span></label>
                 <div class="input-group">
                     <span class="input-group-text">KES</span>
-                    <input type="number" data-name="shares_offered" class="form-control guarantor-shares" min="0" step="0.01" value="0">
+                    <input type="number" data-name="savings_offered" class="form-control guarantor-savings" min="0" step="0.01" value="0">
                 </div>
             </div>
 
@@ -785,7 +784,6 @@
                 <label class="form-label">Security Type <span class="text-danger">*</span></label>
                 <select data-name="security_type" class="form-select security-type">
                     <option value="">Select</option>
-                    <option value="pledged_shares">Pledged Shares</option>
                     <option value="additional_collateral">Additional Collateral</option>
                 </select>
             </div>
@@ -949,9 +947,9 @@ $(function () {
     function loadMemberFinancials() {
         const option = $('#member_id option:selected');
 
-        $('#total_share_contribution').val(parseFloat(option.data('shares')) || 0);
+        $('#total_compulsory_savings').val(parseFloat(option.data('compulsory-savings')) || 0);
         $('#outstanding_loan_balance').val(parseFloat(option.data('outstanding')) || 0);
-        $('#monthly_share_contribution').val(parseFloat(option.data('monthly-contribution')) || 0);
+        $('#monthly_savings_contribution').val(parseFloat(option.data('monthly-savings')) || 0);
 
         checkEligibility();
     }
@@ -1060,28 +1058,28 @@ $(function () {
             return;
         }
 
-        const shares = parseFloat($('#total_share_contribution').val()) || 0;
-        const monthlyContribution = parseFloat($('#monthly_share_contribution').val()) || 0;
+        const savingsBalance = parseFloat($('#total_compulsory_savings').val()) || 0;
+        const monthlyContribution = parseFloat($('#monthly_savings_contribution').val()) || 0;
         const requested = parseFloat($('#amount_requested').val()) || 0;
 
-        const minimumShares = parseFloat(option.data('min-shares')) || 0;
+        const minimumSavings = parseFloat(option.data('min-savings')) || 0;
         const minimumMonthly = parseFloat(option.data('min-monthly')) || 0;
-        const multiplier = parseFloat(option.data('share-multiplier')) || 0;
+        const multiplier = parseFloat(option.data('savings-multiplier')) || 0;
 
         let warnings = [];
 
-        if (shares < minimumShares) {
-            warnings.push('Member shares are below the minimum requirement of ' + money(minimumShares) + '.');
+        if (savingsBalance < minimumSavings) {
+            warnings.push('Available compulsory savings are below the minimum requirement of ' + money(minimumSavings) + '.');
         }
 
         if (monthlyContribution < minimumMonthly) {
             warnings.push('Monthly contribution is below the required ' + money(minimumMonthly) + '.');
         }
 
-        if (multiplier > 0 && requested > shares * multiplier) {
+        if (multiplier > 0 && requested > savingsBalance * multiplier) {
             warnings.push(
                 'Requested amount exceeds the ' + multiplier.toFixed(2) +
-                'x share limit of ' + money(shares * multiplier) + '.'
+                'x compulsory savings limit of ' + money(savingsBalance * multiplier) + '.'
             );
         }
 
@@ -1111,7 +1109,7 @@ $(function () {
 
         $('.guarantor-row').each(function () {
             const memberId = $(this).find('.guarantor-member').val();
-            const offered = parseFloat($(this).find('.guarantor-shares').val()) || 0;
+            const offered = parseFloat($(this).find('.guarantor-savings').val()) || 0;
 
             if (memberId) {
                 count++;
@@ -1162,7 +1160,7 @@ $(function () {
         let guarantors = 0;
         let securities = 0;
 
-        $('.guarantor-shares').each(function () {
+        $('.guarantor-savings').each(function () {
             guarantors += parseFloat($(this).val()) || 0;
         });
 
@@ -1235,14 +1233,14 @@ $(function () {
         row.find('.guarantor-name').val(option.data('name') || '');
         row.find('.guarantor-number-field').val(option.data('number') || '');
         row.find('.guarantor-national-id').val(option.data('national-id') || '');
-        row.find('.guarantor-available-shares').val(parseFloat(option.data('shares')) || 0);
+        row.find('.guarantor-available-savings').val(parseFloat(option.data('savings')) || 0);
 
         calculateGuarantorCoverage();
     });
 
-    $(document).on('input', '.guarantor-shares', function () {
+    $(document).on('input', '.guarantor-savings', function () {
         const row = $(this).closest('.guarantor-row');
-        const available = parseFloat(row.find('.guarantor-available-shares').val()) || 0;
+        const available = parseFloat(row.find('.guarantor-available-savings').val()) || 0;
         const offered = parseFloat($(this).val()) || 0;
 
         $(this).toggleClass('is-invalid', offered > available);
@@ -1320,7 +1318,7 @@ $(function () {
             $('.guarantor-row').each(function () {
                 if ($(this).find('.guarantor-member').val()) {
                     count++;
-                    guaranteed += parseFloat($(this).find('.guarantor-shares').val()) || 0;
+                    guaranteed += parseFloat($(this).find('.guarantor-savings').val()) || 0;
                 }
             });
 

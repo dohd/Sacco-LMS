@@ -25,6 +25,8 @@ class LoanProduct extends Model
         'processing_fee_percentage' => 'decimal:2',
         'insurance_fee_percentage' => 'decimal:2',
         'interest_rate' => 'decimal:2',
+        'minimum_savings_balance' => 'decimal:2',
+        'savings_multiplier' => 'decimal:2',
     ];
 
     /**

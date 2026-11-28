@@ -24,6 +24,7 @@ class SavingsProduct extends Model
         'allows_partial_withdrawals' => 'boolean',
         'allows_withdrawals' => 'boolean',
         'can_secure_loan' => 'boolean',
+        'loan_security_slot' => 'integer',
         'is_active' => 'boolean',
     ];
 

@@ -102,9 +102,9 @@ class LoanProductsController extends Controller
             'minimum_guarantor_coverage_percentage' => ['nullable', 'numeric', 'min:0'],
 
             'minimum_membership_months' => ['nullable', 'integer', 'min:0'],
-            'minimum_share_contribution' => ['nullable', 'numeric', 'min:0'],
+            'minimum_savings_balance' => ['nullable', 'numeric', 'min:0'],
             'minimum_monthly_contribution' => ['nullable', 'numeric', 'min:0'],
-            'share_multiplier' => ['nullable', 'numeric', 'gt:0'],
+            'savings_multiplier' => ['nullable', 'numeric', 'gt:0'],
             'maximum_active_loans' => ['nullable', 'integer', 'min:0'],
 
             'allows_top_up' => ['nullable', 'boolean'],
@@ -220,9 +220,9 @@ class LoanProductsController extends Controller
                         : 0,
 
                     'minimum_membership_months' => $validated['minimum_membership_months'] ?? 0,
-                    'minimum_share_contribution' => $validated['minimum_share_contribution'] ?? 0,
+                    'minimum_savings_balance' => $validated['minimum_savings_balance'] ?? 0,
                     'minimum_monthly_contribution' => $validated['minimum_monthly_contribution'] ?? 0,
-                    'share_multiplier' => $validated['share_multiplier'] ?? null,
+                    'savings_multiplier' => $validated['savings_multiplier'] ?? null,
                     'maximum_active_loans' => $validated['maximum_active_loans'] ?? null,
 
                     'allows_top_up' => $allowsTopUp,
@@ -357,9 +357,9 @@ class LoanProductsController extends Controller
             'minimum_guarantor_coverage_percentage' => ['nullable', 'numeric', 'min:0'],
 
             'minimum_membership_months' => ['nullable', 'integer', 'min:0'],
-            'minimum_share_contribution' => ['nullable', 'numeric', 'min:0'],
+            'minimum_savings_balance' => ['nullable', 'numeric', 'min:0'],
             'minimum_monthly_contribution' => ['nullable', 'numeric', 'min:0'],
-            'share_multiplier' => ['nullable', 'numeric', 'gt:0'],
+            'savings_multiplier' => ['nullable', 'numeric', 'gt:0'],
             'maximum_active_loans' => ['nullable', 'integer', 'min:0'],
 
             'allows_top_up' => ['nullable', 'boolean'],
@@ -475,9 +475,9 @@ class LoanProductsController extends Controller
                         : 0,
 
                     'minimum_membership_months' => $validated['minimum_membership_months'] ?? 0,
-                    'minimum_share_contribution' => $validated['minimum_share_contribution'] ?? 0,
+                    'minimum_savings_balance' => $validated['minimum_savings_balance'] ?? 0,
                     'minimum_monthly_contribution' => $validated['minimum_monthly_contribution'] ?? 0,
-                    'share_multiplier' => $validated['share_multiplier'] ?? null,
+                    'savings_multiplier' => $validated['savings_multiplier'] ?? null,
                     'maximum_active_loans' => $validated['maximum_active_loans'] ?? null,
 
                     'allows_top_up' => $allowsTopUp,

@@ -67,7 +67,7 @@ class LoansController extends Controller
     }
 
     /**
-     * Call a guarantor's held shares in against a defaulting loan.
+     * Apply a guarantor's held security against a defaulting loan.
      */
     public function invokeGuarantee(Request $request, $id, $guarantorId)
     {
@@ -89,8 +89,10 @@ class LoansController extends Controller
                 );
             });
 
+            $source = 'compulsory savings';
+
             return redirect()->route('loans.show', $id)
-                ->with('success', number_format($result['amount'], 2) . ' was taken from the guarantor\'s shares and applied to the loan.');
+                ->with('success', number_format($result['amount'], 2) . ' was taken from the guarantor\'s ' . $source . ' and applied to the loan.');
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Exception $e) {

@@ -13,7 +13,6 @@
             ['key' => 'dividend_eligible', 'icon' => 'bi-cash-coin',              'label' => 'Dividend Eligible', 'on' => 'Shares earn dividends at declaration.',         'off' => 'Shares do not participate in dividends.'],
             ['key' => 'allows_transfer',   'icon' => 'bi-arrow-left-right',       'label' => 'Transferable',      'on' => 'Members may transfer shares to other members.', 'off' => 'Shares cannot be transferred.'],
             ['key' => 'allows_redemption', 'icon' => 'bi-arrow-counterclockwise', 'label' => 'Redeemable',        'on' => 'Shares may be refunded / redeemed.',            'off' => 'Shares cannot be redeemed.'],
-            ['key' => 'can_secure_loan',   'icon' => 'bi-shield-check',           'label' => 'Loan Security',     'on' => 'Shares can be pledged as loan collateral.',     'off' => 'Shares cannot secure loans.'],
         ];
     @endphp
 

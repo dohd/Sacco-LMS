@@ -5,10 +5,11 @@ namespace App\Services;
 use App\Models\LoanApplications\Loan;
 use App\Models\LoanApplications\LoanApplication;
 use App\Models\LoanApplications\LoanGuarantor;
-use App\Models\LoanApplications\LoanGuarantorHold;
 use App\Models\LoanApplications\LoanRepayment;
 use App\Models\LoanApplications\LoanRepaymentSchedule;
-use App\Models\Shares\ShareTransaction;
+use App\Models\Savings\SavingsAccountHold;
+use App\Models\Savings\SavingsProduct;
+use App\Models\Savings\SavingsTransaction;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Turns a recorded guarantee into an enforceable one by holding the
- * guarantor's shares for the life of the loan.
+ * guarantor's compulsory savings for the life of the loan.
  *
- * Every method that moves share balances must run inside a transaction.
+ * Balance movements must run inside a database transaction.
  */
 class LoanGuarantorService
 {
@@ -29,18 +30,20 @@ class LoanGuarantorService
     public function assertConsented(LoanApplication $application): void
     {
         $blocked = $application->guarantors
-            ->filter(fn($guarantor) => $guarantor->status !== 'accepted' || !$guarantor->signature);
+            ->filter(fn($guarantor) => $guarantor->status !== 'accepted'
+                || !$guarantor->signature
+                || (float) $guarantor->consented_savings_amount <= 0);
 
         if ($blocked->isNotEmpty()) {
             throw ValidationException::withMessages([
-                'guarantors' => 'Every guarantor must accept and sign before approval. Pending: '
+                'guarantors' => 'Every guarantor must accept, agree to an amount, and sign before approval. Pending: '
                     . $blocked->pluck('guarantor_name')->implode(', ') . '.',
             ]);
         }
     }
 
     /**
-     * Hold the shares of every accepted guarantor against the new loan.
+     * Hold compulsory savings of every accepted guarantor against the new loan.
      */
     public function placeHolds(LoanApplication $application, Loan $loan): void
     {
@@ -51,11 +54,28 @@ class LoanGuarantorService
 
     public function holdGuarantor(LoanGuarantor $guarantor, Loan $loan): void
     {
-        $amount = round((float) $guarantor->shares_offered, 2);
-        $remaining = $amount;
+        $amount = round((float) $guarantor->consented_savings_amount, 2);
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'guarantors' => $guarantor->guarantor_name . ' must pledge a positive amount of compulsory savings.',
+            ]);
+        }
 
-        $accounts = DB::table('share_accounts')
+        $product = SavingsProduct::where('loan_security_slot', 1)
+            ->where('product_type', 'compulsory')
+            ->where('can_secure_loan', true)
+            ->where('is_active', true)
+            ->first();
+        if (!$product) {
+            throw ValidationException::withMessages([
+                'guarantors' => 'Configure one active compulsory savings product for loan security before approving loans.',
+            ]);
+        }
+
+        $remaining = $amount;
+        $accounts = DB::table('savings_accounts')
             ->where('member_id', $guarantor->member_id)
+            ->where('savings_product_id', $product->id)
             ->where('status', 'active')
             ->orderBy('id')
             ->lockForUpdate()
@@ -65,30 +85,43 @@ class LoanGuarantorService
             if ($remaining <= 0) {
                 break;
             }
-            $free = round((float) $account->share_balance - (float) $account->held_amount, 2);
+            $free = max(0, round(
+                (float) $account->ledger_balance
+                - (float) $account->held_balance
+                - (float) $account->fixed_deposit_locked_principal,
+                2
+            ));
             $take = round(min($remaining, $free), 2);
             if ($take <= 0) {
                 continue;
             }
-            $newHeld = round((float) $account->held_amount + $take, 2);
-            DB::table('share_accounts')->where('id', $account->id)->update([
-                'held_amount' => $newHeld,
-                'available_amount' => max(0, round((float) $account->share_balance - $newHeld, 2)),
+            $newHeld = round((float) $account->held_balance + $take, 2);
+            DB::table('savings_accounts')->where('id', $account->id)->update([
+                'held_balance' => $newHeld,
+                'available_balance' => max(0, round(
+                    (float) $account->ledger_balance - $newHeld - (float) $account->fixed_deposit_locked_principal,
+                    2
+                )),
                 'updated_at' => now(),
             ]);
-            LoanGuarantorHold::create([
-                'loan_guarantor_id' => $guarantor->id,
+            SavingsAccountHold::create([
+                'savings_account_id' => $account->id,
                 'loan_id' => $loan->id,
-                'share_account_id' => $account->id,
+                'loan_guarantor_id' => $guarantor->id,
                 'amount' => $take,
+                'hold_type' => 'loan_security',
+                'held_date' => now()->toDateString(),
                 'status' => 'active',
+                'created_by' => Auth::id() ?: 0,
+                'released_by' => 0,
+                'remarks' => 'Compulsory savings pledged for loan ' . $loan->loan_number,
             ]);
             $remaining = round($remaining - $take, 2);
         }
 
         if ($remaining > 0) {
             throw ValidationException::withMessages([
-                'guarantors' => $guarantor->guarantor_name . ' no longer has enough available shares to guarantee this loan.',
+                'guarantors' => $guarantor->guarantor_name . ' no longer has enough available compulsory savings to secure this loan.',
             ]);
         }
 
@@ -107,22 +140,30 @@ class LoanGuarantorService
      */
     public function releaseGuarantor(LoanGuarantor $guarantor, string $finalStatus = 'released'): void
     {
-        $holds = LoanGuarantorHold::where('loan_guarantor_id', $guarantor->id)
+        $savingsHolds = SavingsAccountHold::where('loan_guarantor_id', $guarantor->id)
+            ->where('hold_type', 'loan_security')
             ->where('status', 'active')
             ->lockForUpdate()
             ->get();
 
-        foreach ($holds as $hold) {
-            $account = DB::table('share_accounts')->where('id', $hold->share_account_id)->lockForUpdate()->first();
+        foreach ($savingsHolds as $hold) {
+            $account = DB::table('savings_accounts')->where('id', $hold->savings_account_id)->lockForUpdate()->first();
             if ($account) {
-                $newHeld = max(0, round((float) $account->held_amount - (float) $hold->amount, 2));
-                DB::table('share_accounts')->where('id', $account->id)->update([
-                    'held_amount' => $newHeld,
-                    'available_amount' => max(0, round((float) $account->share_balance - $newHeld, 2)),
+                $newHeld = max(0, round((float) $account->held_balance - (float) $hold->amount, 2));
+                DB::table('savings_accounts')->where('id', $account->id)->update([
+                    'held_balance' => $newHeld,
+                    'available_balance' => max(0, round(
+                        (float) $account->ledger_balance - $newHeld - (float) $account->fixed_deposit_locked_principal,
+                        2
+                    )),
                     'updated_at' => now(),
                 ]);
             }
-            $hold->update(['status' => 'released', 'released_at' => now()]);
+            $hold->update([
+                'status' => 'released',
+                'released_date' => now()->toDateString(),
+                'released_by' => Auth::id() ?: 0,
+            ]);
         }
 
         $guarantor->update([
@@ -144,7 +185,7 @@ class LoanGuarantorService
 
     /**
      * Re-hold guarantees released by full repayment when a repayment is
-     * reversed. Best effort: a guarantor who has since spent the shares is
+     * reversed. Best effort: a guarantor who has since spent the savings is
      * logged for staff follow-up rather than blocking the reversal.
      */
     public function reinstateForLoan(Loan $loan): void
@@ -152,7 +193,9 @@ class LoanGuarantorService
         LoanGuarantor::where('loan_id', $loan->id)->where('status', 'released')->lockForUpdate()->get()
             ->each(function ($guarantor) use ($loan) {
                 try {
-                    DB::transaction(fn() => $this->holdGuarantor($guarantor, $loan));
+                    DB::transaction(function () use ($guarantor, $loan) {
+                        $this->holdGuarantor($guarantor, $loan);
+                    });
                 } catch (ValidationException $e) {
                     Log::warning("Guarantee {$guarantor->id} on loan {$loan->id} could not be re-held after repayment reversal.");
                 }
@@ -162,11 +205,10 @@ class LoanGuarantorService
     /**
      * Call a guarantee on a defaulting loan.
      *
-     * The guarantor's held shares are redeemed, whole units only, and applied
-     * to the loan as a repayment (penalty, interest, fees, then principal,
-     * oldest installment first). Only what is held can be taken, and never more
-     * than the loan's open installments. With no amount given, the loan's
-     * arrears are called, or everything owed when the loan has none.
+     * Held compulsory savings are applied to the loan
+     * as a repayment (penalty, interest, fees, then principal, oldest
+     * installment first). Only what is held can be taken, and never more than
+     * the loan's open installments.
      *
      * @return array{repayment: LoanRepayment, amount: float}
      */
@@ -202,73 +244,85 @@ class LoanGuarantorService
                 throw ValidationException::withMessages(['amount' => 'The amount is more than the ' . number_format($owed, 2) . ' owed on the loan.']);
             }
 
-            $holds = LoanGuarantorHold::where('loan_guarantor_id', $guarantor->id)
-                ->where('status', 'active')->orderBy('id')->lockForUpdate()->get();
+            $savingsHolds = SavingsAccountHold::where('loan_guarantor_id', $guarantor->id)
+                ->where('hold_type', 'loan_security')
+                ->where('status', 'active')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
             $remaining = $target;
-            $redemptions = [];
-            foreach ($holds as $hold) {
+            $savingsDebits = [];
+
+            foreach ($savingsHolds as $hold) {
                 if ($remaining <= 0) {
                     break;
                 }
-                $account = \App\Models\Shares\ShareAccount::with('shareProduct')->whereKey($hold->share_account_id)->lockForUpdate()->firstOrFail();
-                $unitValue = round((float) $account->shareProduct->unit_value, 2);
-                if ($unitValue <= 0) {
+                $account = \App\Models\Savings\SavingsAccount::with('savingsProduct')
+                    ->whereKey($hold->savings_account_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $amount = round(min($remaining, (float) $hold->amount), 2);
+                $amount = min($amount, round((float) $account->ledger_balance, 2));
+                if ($amount <= 0 || (float) $account->held_balance + 0.001 < $amount) {
                     continue;
                 }
-                $units = (int) floor(round(min($remaining, (float) $hold->amount) / $unitValue, 6));
-                $units = min($units, (int) $account->total_units);
-                if ($units < 1) {
-                    continue;
-                }
-                $amount = round($units * $unitValue, 2);
 
-                $newUnits = (int) $account->total_units - $units;
-                $newBalance = round((float) $account->share_balance - $amount, 2);
-                $newHeld = max(0, round((float) $account->held_amount - $amount, 2));
+                $newBalance = round((float) $account->ledger_balance - $amount, 2);
+                $newHeld = max(0, round((float) $account->held_balance - $amount, 2));
+                $newAvailable = max(0, round(
+                    $newBalance - $newHeld - (float) $account->fixed_deposit_locked_principal,
+                    2
+                ));
 
-                $redemptions[] = ShareTransaction::create([
-                    'share_account_id' => $account->id,
-                    'transaction_number' => $this->shareTransactionNumber(),
-                    'transaction_type' => 'redemption',
+                $transaction = SavingsTransaction::create([
+                    'savings_account_id' => $account->id,
+                    'transaction_number' => $this->savingsTransactionNumber(),
+                    'transaction_type' => 'withdrawal',
                     'direction' => 'debit',
-                    'units' => $units,
-                    'unit_value' => $unitValue,
                     'amount' => $amount,
-                    'running_units' => $newUnits,
                     'running_balance' => $newBalance,
                     'transaction_date' => $date,
                     'value_date' => $date,
                     'payment_method' => 'system',
                     'status' => 'confirmed',
-                    'recorded_by' => Auth::id(),
+                    'recorded_by' => Auth::id() ?: 0,
                     'confirmed_by' => Auth::id(),
                     'confirmed_at' => now(),
                     'loan_guarantor_id' => $guarantor->id,
-                    'description' => 'Shares applied to loan ' . $loan->loan_number . ' under guarantee',
+                    'description' => 'Compulsory savings applied to loan ' . $loan->loan_number,
                 ]);
 
                 $account->update([
-                    'total_units' => $newUnits,
-                    'share_balance' => $newBalance,
-                    'held_amount' => $newHeld,
-                    'available_amount' => max(0, round($newBalance - $newHeld, 2)),
+                    'ledger_balance' => $newBalance,
+                    'held_balance' => $newHeld,
+                    'available_balance' => $newAvailable,
+                    'last_transaction_date' => $date,
                 ]);
 
                 $left = round((float) $hold->amount - $amount, 2);
                 $hold->update($left > 0
                     ? ['amount' => $left]
-                    : ['amount' => 0, 'status' => 'invoked', 'released_at' => now()]);
+                    : [
+                        'amount' => 0,
+                        'status' => 'released',
+                        'released_date' => $date,
+                        'released_by' => Auth::id() ?: 0,
+                        'remarks' => 'Applied to loan ' . $loan->loan_number,
+                    ]);
 
+                $savingsDebits[] = $transaction;
                 $remaining = round($remaining - $amount, 2);
             }
-
             $taken = round($target - $remaining, 2);
             if ($taken <= 0) {
-                throw ValidationException::withMessages(['guarantee' => 'The guarantor has no whole share units available to apply.']);
+                throw ValidationException::withMessages(['guarantee' => 'The guarantor has no held security available to apply.']);
             }
 
-            $stillHeld = round((float) LoanGuarantorHold::where('loan_guarantor_id', $guarantor->id)->where('status', 'active')->sum('amount'), 2);
+            $stillHeld = round(
+                (float) SavingsAccountHold::where('loan_guarantor_id', $guarantor->id)->where('hold_type', 'loan_security')->where('status', 'active')->sum('amount'),
+                2
+            );
             $guarantor->update([
                 'status' => $stillHeld > 0 ? 'held' : 'invoked',
                 'held_amount' => $stillHeld,
@@ -295,21 +349,21 @@ class LoanGuarantorService
                 'recorded_by' => Auth::id(),
                 'status' => 'pending',
                 'loan_guarantor_id' => $guarantor->id,
-                'remarks' => 'Guarantee invoked: ' . $reason,
+                'remarks' => 'Guarantor security applied: ' . $reason,
             ]);
 
             $repayment = app(LoanRepaymentConfirmationService::class)->confirm($repayment->id, false);
-            app(JournalPostingService::class)->postGuaranteeInvocation($repayment, $redemptions);
+            app(JournalPostingService::class)->postSavingsGuaranteeInvocation($repayment, $savingsDebits);
 
             return ['repayment' => $repayment, 'amount' => $taken];
         });
     }
 
-    private function shareTransactionNumber(): string
+    private function savingsTransactionNumber(): string
     {
         do {
-            $number = 'SHA-TRX-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(6));
-        } while (ShareTransaction::where('transaction_number', $number)->exists());
+            $number = 'SAV-TRX-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(6));
+        } while (SavingsTransaction::where('transaction_number', $number)->exists());
 
         return $number;
     }

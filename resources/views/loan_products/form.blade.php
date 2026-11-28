@@ -539,18 +539,18 @@
                     </div>
                     <div class="col-md-3 mb-3">
                         <label class="form-label">
-                            Minimum Share Contribution
+                            Minimum Compulsory Savings Balance
                         </label>
                         <input type="number"
-                               name="minimum_share_contribution"
+                               name="minimum_savings_balance"
                                step="0.01"
                                min="0"
                                class="form-control text-end"
-                               value="{{ old('minimum_share_contribution', $loanProduct->minimum_share_contribution ?? 0) }}">
+                               value="{{ old('minimum_savings_balance', $loanProduct->minimum_savings_balance ?? 0) }}">
                     </div>
                     <div class="col-md-3 mb-3">
                         <label class="form-label">
-                            Minimum Monthly Contribution
+                            Minimum Monthly Savings Contribution
                         </label>
                         <input type="number"
                                name="minimum_monthly_contribution"
@@ -561,16 +561,16 @@
                     </div>
                     <div class="col-md-3 mb-3">
                         <label class="form-label">
-                            Share Multiplier
+                            Savings Multiplier
                         </label>
                         <input type="number"
-                               name="share_multiplier"
+                               name="savings_multiplier"
                                step="0.01"
                                min="0"
                                class="form-control text-end"
-                               value="{{ old('share_multiplier', $loanProduct->share_multiplier ?? '') }}">
+                               value="{{ old('savings_multiplier', $loanProduct->savings_multiplier ?? '') }}">
                         <small class="text-muted">
-                            Example: 3.00 = 3 × member shares
+                            Example: 3.00 = 3 × available compulsory savings
                         </small>
                     </div>
                 </div>

@@ -431,12 +431,6 @@ class ShareTransactionsController extends Controller
                     ]);
                 }
 
-                if ($original->loan_guarantor_id) {
-                    throw ValidationException::withMessages([
-                        'transaction' => 'These shares were applied to a loan under a guarantee and cannot be reversed here.'
-                    ]);
-                }
-
                 if (ShareTransaction::where('reversal_of_id', $original->id)->exists()) {
                     throw ValidationException::withMessages([
                         'transaction' => 'This transaction has already been reversed.'
@@ -492,7 +486,7 @@ class ShareTransactionsController extends Controller
                 if ($direction === 'debit' && $newBalance < (float) $account->held_amount) {
                     throw ValidationException::withMessages([
                         'transaction' =>
-                            'The reversal would take the balance below shares held as loan security.'
+                            'The reversal would take the balance below shares currently held.'
                     ]);
                 }
 

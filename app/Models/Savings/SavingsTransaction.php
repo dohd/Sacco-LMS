@@ -57,4 +57,9 @@ class SavingsTransaction extends Model
     {
         return $this->belongsTo(SavingsTransaction::class, 'reversal_of_id');
     }
+
+    public function loanGuarantor()
+    {
+        return $this->belongsTo(\App\Models\LoanApplications\LoanGuarantor::class, 'loan_guarantor_id');
+    }
 }

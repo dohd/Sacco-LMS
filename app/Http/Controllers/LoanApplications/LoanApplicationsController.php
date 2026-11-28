@@ -116,9 +116,9 @@ class LoanApplicationsController extends Controller
             'business_name' => ['nullable', 'string', 'max:255'],
             'business_postal_address' => ['nullable', 'string', 'max:255'],
 
-            'total_share_contribution' => ['nullable', 'numeric', 'min:0'],
+            'total_compulsory_savings' => ['nullable', 'numeric', 'min:0'],
             'outstanding_loan_balance' => ['nullable', 'numeric', 'min:0'],
-            'monthly_share_contribution' => ['nullable', 'numeric', 'min:0'],
+            'monthly_savings_contribution' => ['nullable', 'numeric', 'min:0'],
 
             'applicant_signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'declaration_date' => ['nullable', 'date', 'before_or_equal:today'],
@@ -128,14 +128,14 @@ class LoanApplicationsController extends Controller
             'guarantors.*.member_id' => ['required', 'integer', 'distinct', 'different:member_id', 'exists:members,id'],
             'guarantors.*.guarantor_name' => ['nullable', 'string', 'max:255'],
             'guarantors.*.member_number' => ['nullable', 'string', 'max:100'],
-            'guarantors.*.shares_offered' => ['nullable', 'numeric', 'min:0'],
+            'guarantors.*.savings_offered' => ['nullable', 'numeric', 'min:0'],
             'guarantors.*.national_id' => ['nullable', 'string', 'max:100'],
             'guarantors.*.signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'guarantors.*.witness_name' => ['nullable', 'string', 'max:255'],
 
             'securities' => ['nullable', 'array'],
             'securities.*.id' => ['nullable', 'integer', 'distinct', Rule::exists('loan_securities', 'id')->where('loan_application_id', $application->id ?? 0)],
-            'securities.*.security_type' => ['required', Rule::in(['pledged_shares', 'additional_collateral'])],
+            'securities.*.security_type' => ['required', Rule::in(['additional_collateral'])],
             'securities.*.security_name' => ['required', 'string', 'max:255'],
             'securities.*.description' => ['nullable', 'string'],
             'securities.*.security_value' => ['nullable', 'numeric', 'min:0'],
@@ -213,11 +213,7 @@ class LoanApplicationsController extends Controller
                 }
 
                 $totalGuarantorSecurity = collect($validated['guarantors'] ?? [])
-                    ->sum(fn($item) => (float) ($item['shares_offered'] ?? 0));
-
-                $securityShares = collect($validated['securities'] ?? [])
-                    ->where('security_type', 'pledged_shares')
-                    ->sum(fn($item) => (float) ($item['security_value'] ?? 0));
+                    ->sum(fn($item) => (float) ($item['savings_offered'] ?? 0));
 
                 $application->fill([
                     'member_id' => $validated['member_id'] ?? null,
@@ -244,11 +240,10 @@ class LoanApplicationsController extends Controller
                     'business_name' => $validated['business_name'] ?? null,
                     'business_postal_address' => $validated['business_postal_address'] ?? null,
 
-                    'total_share_contribution' => $validated['total_share_contribution'] ?? 0,
+                    'total_compulsory_savings' => $validated['total_compulsory_savings'] ?? 0,
                     'outstanding_loan_balance' => $validated['outstanding_loan_balance'] ?? 0,
-                    'monthly_share_contribution' => $validated['monthly_share_contribution'] ?? 0,
+                    'monthly_savings_contribution' => $validated['monthly_savings_contribution'] ?? 0,
 
-                    'security_shares' => $securityShares,
                     'guarantor_security' => $totalGuarantorSecurity,
 
                     'applicant_signature' => $signaturePath,
@@ -393,7 +388,7 @@ class LoanApplicationsController extends Controller
                 $payload = $this->validateApplication(new Request($payload), false, $application);
                 $payload = array_merge($payload, $this->memberFinancials($application->member));
                 $this->validateEligibility($payload, $application->loanProduct, $application);
-                $application->fill(Arr::only($payload, ['total_share_contribution', 'monthly_share_contribution', 'outstanding_loan_balance']));
+                $application->fill(Arr::only($payload, ['total_compulsory_savings', 'monthly_savings_contribution', 'outstanding_loan_balance']));
                 $application->monthly_installment = $this->calculateMonthlyInstallment($application->amount_requested, $application->repayment_period_months, $application->loanProduct);
             }
             $status = ['submit' => 'submitted', 'review' => 'under_review', 'defer' => 'deferred', 'reject' => 'rejected'][$action];
@@ -589,9 +584,12 @@ class LoanApplicationsController extends Controller
                 ]);
 
                 /*
-                 * 4a. Hold the guarantors' shares against this loan
+                 * 4a. Hold the guarantors' compulsory savings against this loan
                  */
                 app(LoanGuarantorService::class)->placeHolds($lockedApp, $loan);
+                $lockedApp->update([
+                    'guarantor_security' => $lockedApp->guarantors()->where('status', 'held')->sum('held_amount'),
+                ]);
 
                 /* Generate all installment rows from the same calculation used for the displayed installment. */
                 foreach ($schedule['rows'] as $row) {
@@ -640,7 +638,8 @@ class LoanApplicationsController extends Controller
         abort_unless((int) $guarantor->loan_application_id === (int) $application->id, 404);
         $data = $request->validate([
             'decision' => ['required', Rule::in(['accepted', 'declined'])],
-            'signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'consented_savings_amount' => ['required_if:decision,accepted', 'nullable', 'numeric', 'gt:0'],
+            'signature' => ['required_if:decision,accepted', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'note' => ['nullable', 'required_if:decision,declined', 'string'],
         ]);
         $uploaded = null;
@@ -655,6 +654,21 @@ class LoanApplicationsController extends Controller
                     throw ValidationException::withMessages(['guarantor' => 'This guarantee can no longer be changed.']);
                 }
 
+                $agreedAmount = null;
+                if ($data['decision'] === 'accepted') {
+                    $agreedAmount = round((float) $data['consented_savings_amount'], 2);
+                    if ($agreedAmount > (float) $guarantor->savings_offered) {
+                        throw ValidationException::withMessages([
+                            'consented_savings_amount' => 'The agreed amount cannot exceed the amount proposed by the borrower.',
+                        ]);
+                    }
+                    if ($agreedAmount > $this->availableCompulsorySavings($guarantor->member_id)) {
+                        throw ValidationException::withMessages([
+                            'consented_savings_amount' => 'The guarantor does not currently have enough available compulsory savings for this amount.',
+                        ]);
+                    }
+                }
+
                 $signature = $guarantor->signature;
                 if ($request->hasFile('signature')) {
                     $uploaded = $request->file('signature')->store('loan_applications/guarantors', 'private');
@@ -667,10 +681,17 @@ class LoanApplicationsController extends Controller
 
                 $guarantor->update([
                     'status' => $data['decision'],
+                    'consented_savings_amount' => $agreedAmount,
                     'signature' => $signature,
                     'consented_at' => now(),
                     'consented_by' => Auth::id(),
                     'consent_note' => $data['note'] ?? null,
+                ]);
+
+                $application->update([
+                    'guarantor_security' => $application->guarantors()
+                        ->where('status', 'accepted')
+                        ->sum('consented_savings_amount'),
                 ]);
             });
         } catch (\Throwable $e) {
@@ -686,7 +707,7 @@ class LoanApplicationsController extends Controller
         if ($obsolete) {
             Storage::disk('private')->delete($obsolete);
         }
-        return back()->with('success', 'Guarantor response recorded.');
+        return back()->with('success', 'Guarantor response and agreed security amount recorded.');
     }
 
     /**
@@ -698,7 +719,7 @@ class LoanApplicationsController extends Controller
         abort_unless((int) $guarantor->loan_application_id === (int) $application->id, 404);
         $data = $request->validate([
             'member_id' => ['required', 'integer', 'exists:members,id'],
-            'shares_offered' => ['required', 'numeric', 'gt:0'],
+            'savings_offered' => ['required', 'numeric', 'gt:0'],
             'witness_name' => ['nullable', 'string', 'max:255'],
             'signature' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
@@ -715,7 +736,7 @@ class LoanApplicationsController extends Controller
                 }
                 $old = LoanGuarantor::whereKey($guarantor->id)->lockForUpdate()->firstOrFail();
                 if ($old->status !== 'held') {
-                    throw ValidationException::withMessages(['guarantor' => 'Only a guarantor currently holding shares can be replaced.']);
+                    throw ValidationException::withMessages(['guarantor' => 'Only a guarantor with currently held security can be replaced.']);
                 }
                 $newMemberId = (int) $data['member_id'];
                 if ($newMemberId === (int) $application->member_id) {
@@ -732,10 +753,10 @@ class LoanApplicationsController extends Controller
                 $product = $application->loanProduct;
                 if ($product && $product->requires_guarantors) {
                     $covered = (float) $application->guarantors()->where('status', 'held')->where('id', '!=', $old->id)->sum('held_amount')
-                        + (float) $data['shares_offered'];
+                        + (float) $data['savings_offered'];
                     $required = (float) $application->amount_approved * ((float) $product->minimum_guarantor_coverage_percentage / 100);
                     if ($covered < $required) {
-                        throw ValidationException::withMessages(['shares_offered' => 'The remaining guarantors would not meet the required coverage.']);
+                        throw ValidationException::withMessages(['savings_offered' => 'The remaining guarantors would not meet the required coverage.']);
                     }
                 }
 
@@ -746,7 +767,8 @@ class LoanApplicationsController extends Controller
                     'guarantor_name' => $member->full_name,
                     'member_number' => $member->membership_number,
                     'national_id' => $member->national_id,
-                    'shares_offered' => $data['shares_offered'],
+                    'savings_offered' => $data['savings_offered'],
+                    'consented_savings_amount' => $data['savings_offered'],
                     'witness_name' => $data['witness_name'] ?? null,
                     'signature' => $uploaded,
                     'status' => 'accepted',
@@ -765,7 +787,7 @@ class LoanApplicationsController extends Controller
             return errorHandler('The guarantor could not be replaced. Please try again.', $e);
         }
 
-        return back()->with('success', 'Guarantor replaced and shares held.');
+        return back()->with('success', 'Guarantor replaced and compulsory savings held.');
     }
 
     private function generateDisbursementNumber()
@@ -786,7 +808,7 @@ class LoanApplicationsController extends Controller
     private function syncChildren(LoanApplication $application, string $relation, string $fileField, array $rows, Request $request, array &$uploaded, array &$obsolete): void
     {
         $fields = [
-            'guarantors' => ['member_id', 'shares_offered', 'witness_name'],
+            'guarantors' => ['member_id', 'savings_offered', 'witness_name'],
             'securities' => ['security_type', 'security_name', 'description', 'security_value', 'reference_number', 'owner_name', 'owner_national_id', 'remarks'],
             'witnesses' => ['member_id', 'name', 'national_id', 'payroll_number', 'employer', 'station', 'address', 'phone', 'signed_at'],
         ];
@@ -800,7 +822,7 @@ class LoanApplicationsController extends Controller
             if ($relation === 'guarantors') {
                 $member = Member::findOrFail($row['member_id']);
                 $data += ['guarantor_name' => $member->full_name, 'member_number' => $member->membership_number, 'national_id' => $member->national_id];
-                $data['shares_offered'] = $row['shares_offered'] ?? 0;
+                $data['savings_offered'] = $row['savings_offered'] ?? 0;
             } elseif ($relation === 'securities') {
                 $data += ['member_id' => $application->member_id, 'accepted_value' => 0,
                     'is_verified' => false, 'verified_by' => null, 'verified_at' => null, 'status' => 'pending'];
@@ -818,9 +840,11 @@ class LoanApplicationsController extends Controller
             // A changed guarantor or guarantee amount needs fresh consent.
             if ($relation === 'guarantors' && $child->exists && (
                 $child->isDirty('member_id')
-                || round((float) $child->getOriginal('shares_offered'), 2) !== round((float) $data['shares_offered'], 2)
+                || round((float) $child->getOriginal('savings_offered'), 2) !== round((float) $data['savings_offered'], 2)
             )) {
                 $child->fill(['status' => 'pending', 'consented_at' => null, 'consented_by' => null, 'consent_note' => null]);
+                $child->consented_savings_amount = null;
+                $child->signature = null;
             }
             if ($request->hasFile("$relation.$index.$fileField")) {
                 $child->$fileField = $request->file("$relation.$index.$fileField")->store("loan_applications/$relation", 'private');
@@ -836,10 +860,28 @@ class LoanApplicationsController extends Controller
     private function memberFinancials(?Member $member): array
     {
         return [
-            'total_share_contribution' => $member ? DB::table('share_accounts')->where('member_id', $member->id)->where('status', 'active')->sum('share_balance') : 0,
+            'total_compulsory_savings' => $member ? $this->availableCompulsorySavings($member->id) : 0,
             'outstanding_loan_balance' => $member ? DB::table('loans')->where('member_id', $member->id)->sum('total_outstanding_balance') : 0,
-            'monthly_share_contribution' => $member ? (DB::table('member_applications')->where('id', $member->member_application_id)->value('monthly_contribution') ?? 0) : 0,
+            'monthly_savings_contribution' => $member ? (DB::table('member_applications')->where('id', $member->member_application_id)->value('monthly_contribution') ?? 0) : 0,
         ];
+    }
+
+    private function availableCompulsorySavings(int $memberId): float
+    {
+        $accounts = DB::table('savings_accounts as account')
+            ->join('savings_products as product', 'product.id', '=', 'account.savings_product_id')
+            ->where('account.member_id', $memberId)
+            ->where('account.status', 'active')
+            ->where('product.product_type', 'compulsory')
+            ->where('product.can_secure_loan', true)
+            ->where('product.loan_security_slot', 1)
+            ->where('product.is_active', true)
+            ->get(['account.ledger_balance', 'account.held_balance', 'account.fixed_deposit_locked_principal']);
+
+        return round((float) $accounts->sum(fn($account) => max(
+            0,
+            (float) $account->ledger_balance - (float) $account->held_balance - (float) $account->fixed_deposit_locked_principal
+        )), 2);
     }
 
     private function formMembers()
@@ -934,9 +976,19 @@ class LoanApplicationsController extends Controller
 
         foreach ($guarantors as $guarantor) {
             $member = Member::findOrFail($guarantor['member_id']);
-            $available = DB::table('share_accounts')->where('member_id', $member->id)->where('status', 'active')->sum('available_amount');
-            if (!$member->is_active || $member->status !== 'active' || $member->deleted_at || ($guarantor['shares_offered'] ?? 0) > $available) {
-                throw ValidationException::withMessages(['guarantors' => 'Each guarantor must be active and have enough available shares.']);
+            $available = $this->availableCompulsorySavings($member->id);
+            $pledgedAmount = isset($guarantor['consented_savings_amount'])
+                && (float) $guarantor['consented_savings_amount'] > 0
+                ? (float) $guarantor['consented_savings_amount']
+                : (float) ($guarantor['savings_offered'] ?? 0);
+            if (
+                !$member->is_active ||
+                $member->status !== 'active' ||
+                $member->deleted_at ||
+                $pledgedAmount <= 0 ||
+                $pledgedAmount > $available
+            ) {
+                throw ValidationException::withMessages(['guarantors' => 'Each guarantor must be active, pledge a positive amount, and have enough available compulsory savings.']);
             }
         }
 
@@ -945,7 +997,10 @@ class LoanApplicationsController extends Controller
         }
 
         $totalGuaranteed = $guarantors->sum(
-            fn($item) => (float) ($item['shares_offered'] ?? 0)
+            fn($item) => isset($item['consented_savings_amount'])
+                && (float) $item['consented_savings_amount'] > 0
+                    ? (float) $item['consented_savings_amount']
+                    : (float) ($item['savings_offered'] ?? 0)
         );
 
         $requiredCoverage = (float) ($validated['coverage_base'] ?? $validated['amount_requested'])
@@ -985,12 +1040,12 @@ class LoanApplicationsController extends Controller
             ]);
         }
 
-        $shares = (float) ($validated['total_share_contribution'] ?? 0);
-        $monthlyContribution = (float) ($validated['monthly_share_contribution'] ?? 0);
+        $savingsBalance = (float) ($validated['total_compulsory_savings'] ?? 0);
+        $monthlyContribution = (float) ($validated['monthly_savings_contribution'] ?? 0);
 
-        if ($shares < $loanProduct->minimum_share_contribution) {
+        if ($savingsBalance < $loanProduct->minimum_savings_balance) {
             throw ValidationException::withMessages([
-                'member_id' => 'Member does not meet the minimum share contribution requirement.',
+                'member_id' => 'Member does not meet the minimum compulsory savings balance requirement.',
             ]);
         }
 
@@ -1000,13 +1055,13 @@ class LoanApplicationsController extends Controller
             ]);
         }
 
-        if ($loanProduct->share_multiplier !== null) {
-            $maximumByShares = $shares * $loanProduct->share_multiplier;
+        if ($loanProduct->savings_multiplier !== null) {
+            $maximumBySavings = $savingsBalance * $loanProduct->savings_multiplier;
 
-            if ($amount > $maximumByShares) {
+            if ($amount > $maximumBySavings) {
                 throw ValidationException::withMessages([
-                    'amount_requested' => 'Requested amount exceeds the member share multiplier limit of KES ' .
-                        number_format($maximumByShares, 2) . '.',
+                    'amount_requested' => 'Requested amount exceeds the member savings multiplier limit of KES ' .
+                        number_format($maximumBySavings, 2) . '.',
                 ]);
             }
         }

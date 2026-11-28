@@ -333,28 +333,6 @@
                 </div>
 
 
-                <div class="form-check form-switch">
-
-                    <input class="form-check-input"
-                           type="checkbox"
-                           name="can_secure_loan"
-                           value="1"
-                           id="can_secure_loan"
-                           {{ old('can_secure_loan', 1) ? 'checked' : '' }}>
-
-                    <label class="form-check-label"
-                           for="can_secure_loan">
-
-                        <strong>Can Secure Loan</strong>
-
-                        <div class="text-muted small">
-                            Shares can be used as loan security.
-                        </div>
-
-                    </label>
-
-                </div>
-
             </div>
 
         </div>

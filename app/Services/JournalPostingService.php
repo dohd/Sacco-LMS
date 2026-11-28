@@ -465,48 +465,60 @@ class JournalPostingService
     }
 
     /**
-     * Post a guarantee invoked on a defaulting loan. The guarantor's shares
-     * are redeemed and the proceeds repay the loan, so no cash moves.
+     * Apply guarantor compulsory savings directly to loan receivables.
      *
-     *   Dr  Share capital (one line per share account)   shares redeemed
-     *   Cr  Loan principal                               principal portion
-     *   Cr  Interest receivable                          interest portion
-     *   Cr  Fee receivable                               fees portion
-     *   Cr  Penalty receivable                           penalty portion
+     *   Dr  Compulsory savings liability
+     *   Cr  Loan principal / interest / fees / penalty receivables
      *
-     * The share lines are tagged with the guarantor's member and share
-     * account; the loan lines with the borrower's loan.
+     * No cash account is involved because this is an internal recovery.
      *
-     * @param ShareTransaction[] $redemptions
+     * @param SavingsTransaction[] $debits
      */
-    public function postGuaranteeInvocation(LoanRepayment $repayment, array $redemptions): JournalEntry
+    public function postSavingsGuaranteeInvocation(LoanRepayment $repayment, array $debits): JournalEntry
     {
-        return DB::transaction(function () use ($repayment, $redemptions) {
-            $repayment = LoanRepayment::with('loan.loanApplication.loanProduct')->whereKey($repayment->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($repayment, $debits) {
+            $repayment = LoanRepayment::with('loan.loanApplication.loanProduct')
+                ->whereKey($repayment->id)->lockForUpdate()->firstOrFail();
             $loan = $repayment->loan;
             $product = optional(optional($loan)->loanApplication)->loanProduct;
             if (!$loan || !$product) {
                 throw ValidationException::withMessages(['repayment' => 'The loan product for this repayment could not be found.']);
             }
-
             if (round((float) $repayment->unallocated_amount, 2) > 0) {
-                throw ValidationException::withMessages(['repayment' => 'The guarantee is larger than the amount owed on the loan.']);
+                throw ValidationException::withMessages(['repayment' => 'The savings recovery is larger than the amount owed on the loan.']);
             }
 
             $lines = [];
-            $debits = 0.0;
-            foreach ($redemptions as $redemption) {
-                $account = ShareAccount::with('shareProduct')->findOrFail($redemption->share_account_id);
-                $amount = round((float) $redemption->amount, 2);
+            $total = 0.0;
+            foreach ($debits as $debit) {
+                $transaction = SavingsTransaction::with('savingsAccount.savingsProduct')
+                    ->whereKey($debit->id)->lockForUpdate()->firstOrFail();
+                $account = $transaction->savingsAccount;
+                $savingsProduct = optional($account)->savingsProduct;
+                if (!$savingsProduct || !$savingsProduct->savings_control_account_id) {
+                    throw ValidationException::withMessages(['ledger' => 'The guarantor savings product has no savings control account.']);
+                }
+                if (
+                    $savingsProduct->product_type !== 'compulsory' ||
+                    !$savingsProduct->can_secure_loan ||
+                    (int) $savingsProduct->loan_security_slot !== 1
+                ) {
+                    throw ValidationException::withMessages(['ledger' => 'Only compulsory savings can be applied as guarantor security.']);
+                }
+
+                $amount = round((float) $transaction->amount, 2);
+                if ($amount <= 0) {
+                    continue;
+                }
                 $lines[] = [
-                    'account' => $account->shareProduct->share_capital_account_id,
+                    'account' => $savingsProduct->savings_control_account_id,
                     'debit' => $amount,
-                    'description' => 'Shares applied to loan ' . $loan->loan_number,
+                    'description' => 'Compulsory savings applied to loan ' . $loan->loan_number,
                     'member_id' => $account->member_id,
                     'loan_id' => null,
-                    'share_account_id' => $account->id,
+                    'savings_account_id' => $account->id,
                 ];
-                $debits = round($debits + $amount, 2);
+                $total = round($total + $amount, 2);
             }
 
             $parts = [
@@ -516,19 +528,21 @@ class JournalPostingService
                 ['account' => $product->penalty_receivable_account_id, 'amount' => $repayment->penalty_amount, 'label' => 'Penalty'],
             ];
             foreach ($parts as $part) {
-                if (round((float) $part['amount'], 2) > 0) {
+                $amount = round((float) $part['amount'], 2);
+                if ($amount > 0) {
                     $lines[] = [
                         'account' => $part['account'],
-                        'credit' => round((float) $part['amount'], 2),
-                        'description' => $part['label'] . ' repaid from guarantee',
+                        'credit' => $amount,
+                        'description' => $part['label'] . ' repaid from compulsory savings',
                         'member_id' => $loan->member_id,
                         'loan_id' => $loan->id,
-                        'share_account_id' => null,
+                        'savings_account_id' => null,
                     ];
                 }
             }
-            if ($debits <= 0) {
-                throw ValidationException::withMessages(['repayment' => 'The guarantee has no amount to post.']);
+
+            if ($total <= 0 || abs($total - round((float) $repayment->amount_paid, 2)) > 0.01) {
+                throw ValidationException::withMessages(['repayment' => 'The compulsory savings debit does not match the confirmed loan repayment.']);
             }
 
             return $this->postEntry([
@@ -538,7 +552,7 @@ class JournalPostingService
                 'transaction_date' => $repayment->payment_date,
                 'posting_date' => $repayment->value_date ?: $repayment->payment_date,
                 'reference_number' => $repayment->repayment_number,
-                'description' => 'Guarantee invoked on loan ' . $loan->loan_number . ' (' . $repayment->repayment_number . ')',
+                'description' => 'Compulsory savings applied by guarantor to loan ' . $loan->loan_number . ' (' . $repayment->repayment_number . ')',
                 'created_by' => $repayment->recorded_by,
                 'member_id' => $loan->member_id,
                 'loan_id' => $loan->id,

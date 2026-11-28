@@ -527,7 +527,7 @@
                 </div>
 
                 <small class="text-muted">
-                    Allows savings balances to be considered for loan security.
+                    Only one product can be designated for loan security, and it must be a compulsory savings product.
                 </small>
             </div>
 

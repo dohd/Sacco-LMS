@@ -314,7 +314,7 @@ class LoanRepaymentConfirmationService
                 : $loan->closure_reason,
         ]);
 
-        // A fully repaid loan frees the guarantors' shares.
+        // A fully repaid loan releases guarantors' compulsory savings holds.
         if ($loanStatus === 'fully_paid') {
             app(\App\Services\LoanGuarantorService::class)->releaseForLoan($loan);
         }

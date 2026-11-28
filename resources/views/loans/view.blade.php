@@ -750,13 +750,13 @@
                     <form method="POST" action="{{ route('loans.guarantors.invoke', [$loan->id, $guarantor->id]) }}" class="modal-content">
                         @csrf
                         <div class="modal-header">
-                            <h5 class="modal-title">Apply Held Shares: {{ $guarantor->guarantor_name }}</h5>
+                            <h5 class="modal-title">Apply Held Security: {{ $guarantor->guarantor_name }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body">
                             <div class="alert alert-warning small">
-                                The guarantor's held shares ({{ number_format($guarantor->held_amount, 2) }}) are redeemed in whole units
-                                and applied to this loan. This cannot be reversed from the repayment or share screens.
+                                The guarantor's held compulsory savings ({{ number_format($guarantor->held_amount, 2) }}) will be applied directly to this loan.
+                                This recovery cannot be reversed from the repayment or savings screens.
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Amount to take</label>
@@ -773,7 +773,7 @@
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-danger">Apply Shares to Loan</button>
+                            <button type="submit" class="btn btn-danger">Apply Security to Loan</button>
                         </div>
                     </form>
                 </div>

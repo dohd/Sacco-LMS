@@ -75,7 +75,15 @@ class PilotProductSeeder extends Seeder
     /** Member deposits: monthly contributions, not withdrawable, 5.07% a year credited annually. */
     private function savingsProduct(array $a): void
     {
-        SavingsProduct::updateOrCreate(['code' => 'BOSA-DEP-01'], [
+        $designatedProduct = SavingsProduct::where('loan_security_slot', 1)
+            ->where('product_type', 'compulsory')
+            ->first()
+            ?: SavingsProduct::where('product_type', 'compulsory')
+                ->where('can_secure_loan', true)
+                ->first()
+            ?: SavingsProduct::where('name', 'Non-Withdrawable Member Deposits')->first();
+
+        $attributes = [
             'name' => 'Non-Withdrawable Member Deposits',
             'product_type' => 'compulsory',
             'savings_control_account_id' => $a['savings_register'],
@@ -89,8 +97,18 @@ class PilotProductSeeder extends Seeder
             'allows_premature_withdrawal' => false,
             'minimum_monthly_contribution' => 1000,
             'can_secure_loan' => true,
+            'loan_security_slot' => 1,
             'is_active' => true,
-        ]);
+        ];
+
+        if ($designatedProduct) {
+            $designatedProduct->update($attributes);
+        } else {
+            $attributes['code'] = 'BOSA-DEP-01';
+            $attributes['can_secure_loan'] = true;
+            $attributes['loan_security_slot'] = 1;
+            SavingsProduct::create($attributes);
+        }
     }
 
     /** Shares in units of 100, so holdings of 500, 600, 1,000, 1,500 and 2,000 are whole units. */
@@ -107,7 +125,6 @@ class PilotProductSeeder extends Seeder
             'dividend_eligible' => true,
             'allows_transfer' => false,
             'allows_redemption' => true,
-            'can_secure_loan' => true,
             'is_active' => true,
         ]);
     }

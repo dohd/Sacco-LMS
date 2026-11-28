@@ -432,6 +432,12 @@ class SavingsTransactionsController extends Controller
                     trigger_error('Transaction was not found.');
                 }
 
+                if ($original->loan_guarantor_id) {
+                    throw ValidationException::withMessages([
+                        'transaction' => 'Compulsory savings applied to a loan under guarantee cannot be reversed here.',
+                    ]);
+                }
+
                 if ($original->status !== 'confirmed') {
                     // throw ValidationException::withMessages([
                     //     'transaction' => 'Only confirmed transactions can be reversed.'

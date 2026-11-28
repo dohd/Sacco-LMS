@@ -27,8 +27,9 @@ class LoanApplication extends Model
         'total_share_contribution' => 'decimal:2',
         'outstanding_loan_balance' => 'decimal:2',
         'monthly_share_contribution' => 'decimal:2',
-        'security_shares' => 'decimal:2',
         'guarantor_security' => 'decimal:2',
+        'total_compulsory_savings' => 'decimal:2',
+        'monthly_savings_contribution' => 'decimal:2',
     ];
 
     /**
