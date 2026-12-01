@@ -130,7 +130,10 @@ class ConfigController extends Controller
                 Storage::disk('public')->delete($newLogo);
             }
             Log::error($e->getMessage() . ' {user_id:'. auth()->user()->id . '} at ' . $e->getFile() . ':' . $e->getLine());
-            return redirect()->back()->with('error', 'Settings update failed. Please try again.');
+            return redirect()
+                ->back()
+                ->withInput($request->except('SACCO_LOGO'))
+                ->with('error', 'Settings update failed. Please try again.');
         }
     }
 
