@@ -38,12 +38,7 @@ class JournalEntriesController extends Controller
         ->orderBy('start_date')
         ->get();
 
-        $accounts = ChartOfAccount::where('is_active', true)
-            ->where('is_postable', true)
-            ->orderBy('code')
-            ->get();
-
-        return view('journal_entries.create', compact('accountingPeriods', 'accounts'));
+        return view('journal_entries.create', compact('accountingPeriods'));
     }
 
     /**
@@ -198,14 +193,9 @@ class JournalEntriesController extends Controller
             ->orderBy('start_date')
             ->get();
 
-        $accounts = ChartOfAccount::where('is_active', true)
-            ->where('is_postable', true)
-            ->orderBy('code')
-            ->get();
-
         $journalEntry->load('lines');
 
-        return view('journal_entries.edit', compact('journalEntry', 'accountingPeriods', 'accounts'));
+        return view('journal_entries.edit', compact('journalEntry', 'accountingPeriods'));
     }
 
     /**

@@ -29,17 +29,14 @@
                 </label>
                 <select name="member_id"
                         id="member_id"
-                        class="form-select"
+                        class="form-select select2-ajax"
+                        data-ajax-url="{{ route('select_options', 'members') }}"
+                        data-selected-id="{{ old('member_id', $savingsAccount->member_id ?? '') }}"
+                        data-placeholder="Search member number or name"
                         required>
                     <option value="">
                         Select Member
                     </option>
-                    @foreach($members as $member)
-                        <option value="{{ $member->id }}"
-                            {{ old('member_id', $savingsAccount->member_id ?? '') == $member->id ? 'selected' : '' }}>
-                            {{ $member->membership_number }} -  {{ $member->full_name }}
-                        </option>
-                    @endforeach
                 </select>
             </div>
             <div class="col-md-4 mb-3">

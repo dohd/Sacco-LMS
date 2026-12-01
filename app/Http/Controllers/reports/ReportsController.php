@@ -153,8 +153,9 @@ class ReportsController extends Controller
         }
         $request->validate(['member_id' => 'nullable|integer|exists:members,id']);
         [$from, $to] = $this->dateRange($request);
-        $memberOptions = DB::table('members')->when($currentMember, fn ($query) => $query->where('id', $currentMember->id))
-            ->orderBy('membership_number')->get()->mapWithKeys(function ($m) { return [$m->id => $m->membership_number . ' — ' . $m->first_name . ' ' . $m->last_name]; })->all();
+        $memberOptions = $currentMember
+            ? [$currentMember->id => $currentMember->membership_number . ' — ' . $currentMember->full_name]
+            : [];
         if (!$request->filled('member_id')) {
             return $this->report('Member Statement', 'Choose a member to view their savings, shares, loan releases, and repayment activity.',
                 ['date' => 'Date', 'area' => 'Area', 'account' => 'Account / product', 'type' => 'Activity', 'reference' => 'Reference', 'direction' => 'Direction', 'amount' => 'Amount', 'status' => 'Status'], [], [],

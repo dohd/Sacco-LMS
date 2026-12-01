@@ -50,11 +50,10 @@ class SavingsAccountsController extends Controller
      */
     public function create()
     {
-        $members = Member::all();
         $savingsProducts = SavingsProduct::all();
         $depositAccounts = ChartOfAccount::cashAndBank()->orderBy('code')->get();
 
-        return view('savings_accounts.create', compact('members', 'savingsProducts', 'depositAccounts'));
+        return view('savings_accounts.create', compact('savingsProducts', 'depositAccounts'));
     }
 
     /**
@@ -213,10 +212,9 @@ class SavingsAccountsController extends Controller
      */
     public function edit(SavingsAccount $savingsAccount)
     {
-        $members = Member::all();
         $savingsProducts = SavingsProduct::all();
 
-        return view('savings_accounts.edit', compact('savingsAccount', 'members', 'savingsProducts'));
+        return view('savings_accounts.edit', compact('savingsAccount', 'savingsProducts'));
     }
 
     /**

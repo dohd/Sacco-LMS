@@ -19,24 +19,14 @@
                         </label>
                         <select name="savings_account_id"
                                 id="savings_account_id"
-                                class="form-select @error('savings_account_id') is-invalid @enderror"
+                                class="form-select select2-ajax @error('savings_account_id') is-invalid @enderror"
+                                data-ajax-url="{{ route('select_options', 'savings-accounts') }}"
+                                data-selected-id="{{ old('savings_account_id', $savingsWithdrawal->savings_account_id ?? '') }}"
+                                data-active="1"
+                                data-placeholder="Search account number or member"
                                 required
                             >
                             <option value="">Select Savings Account</option>
-                            @foreach($savingsAccounts as $account)
-                                <option value="{{ $account->id }}"
-                                    data-balance="{{ $account->available_balance }}"
-                                    data-product="{{ $account->savingsProduct->name ?? '' }}"
-                                    {{ old('savings_account_id') == $account->id ? 'selected' : '' }}
-                                >
-                                    {{ $account->account_number }}
-                                    -
-                                    {{ $account->member->membership_number ?? '' }}
-                                    -
-                                    {{ $account->member->first_name ?? '' }}
-                                    {{ $account->member->last_name ?? '' }}
-                                </option>
-                            @endforeach
                         </select>
                         @error('savings_account_id')
                             <div class="invalid-feedback">

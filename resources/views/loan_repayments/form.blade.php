@@ -58,32 +58,15 @@
 
                         <select name="loan_id"
                                 id="loan_id"
-                                class="form-select"
+                                class="form-select select2-ajax"
+                                data-ajax-url="{{ route('select_options', 'loans') }}"
+                                data-selected-id="{{ old('loan_id', request('loan_id')) }}"
+                                data-placeholder="Search loan number or member"
                                 required>
 
                             <option value="">
                                 Select Loan
                             </option>
-
-                            @foreach($loans ?? [] as $loan)
-
-                            <option value="{{ $loan->id }}"
-                                    data-member-id="{{ $loan->member_id }}"
-                                    data-member-name="{{ optional($loan->member)->full_name }}"
-                                    data-balance="{{ $loan->total_outstanding_balance }}"
-                                    {{ old('loan_id', request('loan_id')) == $loan->id ? 'selected' : '' }}
-                                    data-approved-amount="{{ $loan->approved_amount }}"
-                                    >
-
-                                    {{ $loan->loan_number }}
-                                    -
-                                    {{ optional($loan->member)->full_name }}
-                                    -
-                                    KES {{ number_format($loan->total_outstanding_balance ?: $loan->approved_amount, 2) }}
-
-                                </option>
-
-                            @endforeach
 
                         </select>
 

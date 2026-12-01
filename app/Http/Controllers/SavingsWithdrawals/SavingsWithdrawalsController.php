@@ -76,9 +76,7 @@ class SavingsWithdrawalsController extends Controller
      */
     public function create()
     {
-        $savingsAccounts = $this->visibleAccounts()->where('status', 'active')->get();
-
-        return view('savings_withdrawals.create', compact('savingsAccounts'));
+        return view('savings_withdrawals.create');
     }
 
     /**
@@ -274,9 +272,7 @@ class SavingsWithdrawalsController extends Controller
             request()->flash();
         }
 
-        $savingsAccounts = $this->visibleAccounts()->where('status', 'active')->get();
-
-        return view('savings_withdrawals.edit', compact('savingsWithdrawal', 'savingsAccounts'));
+        return view('savings_withdrawals.edit', compact('savingsWithdrawal'));
     }
 
     /**

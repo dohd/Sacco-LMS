@@ -43,9 +43,7 @@ class DividendAllocationsController extends Controller
     public function create()
     {
         $runs = DividendRun::whereIn('status', ['draft', 'calculated'])->get();
-        $accounts = ShareAccount::with('member')->get();
-
-        return view('dividends.allocations.form', compact('runs', 'accounts'));
+        return view('dividends.allocations.form', compact('runs'));
     }
 
     public function store(Request $request)
@@ -114,12 +112,9 @@ class DividendAllocationsController extends Controller
         );
 
         $runs = DividendRun::whereIn('status', ['draft', 'calculated'])->get();
-        $accounts = ShareAccount::with('member')->get();
-
         return view('dividends.allocations.form', [
             'allocation' => $dividendAllocation,
             'runs' => $runs,
-            'accounts' => $accounts,
         ]);
     }
 

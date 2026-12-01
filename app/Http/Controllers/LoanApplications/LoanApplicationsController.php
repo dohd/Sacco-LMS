@@ -70,11 +70,10 @@ class LoanApplicationsController extends Controller
     public function create()
     {
         $applicationNumber = $this->generateApplicationNumber();
-        $members = $this->formMembers();
         $currentMember = $this->currentMember();
         $loanProducts = LoanProduct::all();
 
-        return view('loan_applications.create', compact('applicationNumber', 'members', 'currentMember', 'loanProducts'));
+        return view('loan_applications.create', compact('applicationNumber', 'currentMember', 'loanProducts'));
     }
 
     /**
@@ -303,10 +302,7 @@ class LoanApplicationsController extends Controller
         if ($currentMember) abort_unless((int) $application->member_id === (int) $currentMember->id, 403);
 
         $application->load(['member', 'loanProduct', 'guarantors', 'securities', 'witnesses']);
-        $replacementMembers = $application->status === 'approved' && $this->hasSaccoPermission('manage-guarantors')
-            ? Member::whereNull('deleted_at')->where('id', '!=', $application->member_id)->orderBy('first_name')->get()
-            : collect();
-        return view('loan_applications.view', compact('application', 'replacementMembers'));
+        return view('loan_applications.view', compact('application'));
     }
 
     /**
@@ -329,10 +325,9 @@ class LoanApplicationsController extends Controller
             }
             session()->flashInput($input);
         }
-        $members = $this->formMembers();
         $currentMember = $this->currentMember();
         $loanProducts = LoanProduct::all();
-        return view('loan_applications.edit', compact('application', 'members', 'currentMember', 'loanProducts'));
+        return view('loan_applications.edit', compact('application', 'currentMember', 'loanProducts'));
     }
 
     public function update(Request $request, LoanApplication $application)
@@ -882,15 +877,6 @@ class LoanApplicationsController extends Controller
             0,
             (float) $account->ledger_balance - (float) $account->held_balance - (float) $account->fixed_deposit_locked_principal
         )), 2);
-    }
-
-    private function formMembers()
-    {
-        return Member::whereNull('deleted_at')->get()->each(function ($member) {
-            foreach ($this->memberFinancials($member) as $field => $value) {
-                $member->setAttribute($field, $value);
-            }
-        });
     }
 
     private function currentMember(): ?Member

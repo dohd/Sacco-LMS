@@ -63,22 +63,9 @@ class LoanRepaymentsController extends Controller
      */
     public function create()
     {
-        $members = auth()->user()->hasRoleCode('member')
-            ? Member::where('user_id', auth()->id())->get()
-            : Member::all();
-        $currentMemberId = auth()->user()->hasRoleCode('member')
-            ? $members->firstOrFail()->id
-            : null;
-        $loans = Loan::with('member')
-            ->whereIn('status', ['active', 'in_arrears', 'restructured'])
-            ->when($currentMemberId, fn ($query) => $query->where('member_id', $currentMemberId))
-            ->orderBy('loan_number')
-            ->get();
-
-
         $depositAccounts = $this->depositAccounts();
 
-        return view('loan_repayments.create', compact('members', 'loans', 'depositAccounts', 'currentMemberId'));
+        return view('loan_repayments.create', compact('depositAccounts'));
     }
 
     /**
@@ -256,11 +243,10 @@ class LoanRepaymentsController extends Controller
 
         $repayment = $loanRepayment;
 
-        $members = Member::all();
         $loanRepayment->load(['loan', 'member']);
         $depositAccounts = $this->depositAccounts();
 
-        return view('loan_repayments.edit', compact('loanRepayment', 'repayment', 'members', 'depositAccounts'));
+        return view('loan_repayments.edit', compact('loanRepayment', 'repayment', 'depositAccounts'));
     }
 
     /**

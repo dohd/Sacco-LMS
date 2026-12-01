@@ -24,16 +24,13 @@
 
                         <select name="member_id"
                                 id="member_id"
-                                class="form-select @error('member_id') is-invalid @enderror"
+                                class="form-select select2-ajax @error('member_id') is-invalid @enderror"
+                                data-ajax-url="{{ route('select_options', 'members') }}"
+                                data-selected-id="{{ old('member_id', $shareAccount->member_id ?? '') }}"
+                                data-placeholder="Search member number or name"
                                 required>
 
                             <option value="">Select member</option>
-
-                            @foreach($members as $member)
-                                <option value="{{ $member->id }}" {{ old('member_id') == $member->id ? 'selected' : '' }}>
-                                    {{ $member->membership_number }} - {{ $member->full_name }}
-                                </option>
-                            @endforeach
 
                         </select>
 

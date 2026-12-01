@@ -49,17 +49,22 @@
                     @endif
                     <select
                         @unless($currentMemberId) name="member_id" @endunless
-                        class="form-select member_id @error("member_id") is-invalid @enderror"
+                        class="form-select member_id @unless($currentMemberId) select2-ajax @endunless @error("member_id") is-invalid @enderror"
+                        @unless($currentMemberId)
+                            data-ajax-url="{{ route('select_options', 'members') }}"
+                            data-selected-id="{{ old('member_id', $nomination->member_id ?? '') }}"
+                            data-placeholder="Search member number or name"
+                        @endunless
                         data-field="member_id"
                         @if($currentMemberId) disabled @endif
                         required
                     >
                         <option value="">Select Member</option>
-                        @foreach ($members as $member)
-                            <option value="{{ $member->id }}" @selected($currentMemberId ? (int) $currentMemberId === (int) $member->id : (int) old('member_id') === (int) $member->id)>
-                                {{ $member->membership_number }} - {{ $member->full_name }}
+                        @if($currentMember)
+                            <option value="{{ $currentMember->id }}" selected>
+                                {{ $currentMember->membership_number }} - {{ $currentMember->full_name }}
                             </option>
-                        @endforeach
+                        @endif
                     </select>
                     @error("member_id")
                         <div class="invalid-feedback">{{ $message }}</div>

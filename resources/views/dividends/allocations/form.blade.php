@@ -34,7 +34,9 @@
 
                 <div class="col-md-6">
                     <label class="form-label">Share account</label>
-                    <select class="form-select" name="share_account_id" required>
+                    <select class="form-select select2-ajax" name="share_account_id" data-ajax-url="{{ route('select_options', 'share-accounts') }}" data-selected-id="{{ old('share_account_id', $allocation->share_account_id ?? '') }}" data-placeholder="Search share account or member" required>
+                        <option value="">Search share account or member</option>
+                        {{--
                         @foreach ($accounts as $account)
                             <option
                                 value="{{ $account->id }}"
@@ -43,6 +45,7 @@
                                 {{ $account->account_number }} — {{ $account->member->full_name ?? 'Member' }}
                             </option>
                         @endforeach
+                        --}}
                     </select>
                 </div>
 

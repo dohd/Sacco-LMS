@@ -156,21 +156,15 @@
 
                                     <td>
                                         <select name="lines[{{ $index }}][account_id]"
-                                                class="form-select account-select"
+                                                class="form-select select2-ajax account-select"
+                                                data-ajax-url="{{ route('select_options', 'accounts') }}"
+                                                data-selected-id="{{ old("lines.$index.account_id", $line['chart_of_account_id'] ?? $line->chart_of_account_id ?? '') }}"
+                                                data-placeholder="Search chart of accounts"
                                                 required>
 
                                             <option value="">
                                                 Select Account
                                             </option>
-
-                                            @foreach($accounts as $account)
-                                                <option value="{{ $account->id }}"
-                                                    @selected(($line['chart_of_account_id'] ?? $line->chart_of_account_id ?? '') == $account->id)>
-                                                    {{ $account->code }}
-                                                    -
-                                                    {{ $account->name }}
-                                                </option>
-                                            @endforeach
 
                                         </select>
                                     </td>

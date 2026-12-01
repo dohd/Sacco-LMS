@@ -30,6 +30,7 @@ use App\Http\Controllers\ShareAccounts\ShareAccountsController;
 use App\Http\Controllers\ShareProducts\ShareProductsController;
 use App\Http\Controllers\ShareTransactions\ShareTransactionsController;
 use App\Http\Controllers\Users\UsersController;
+use App\Http\Controllers\SelectOptionsController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -56,6 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::get('member/kyc-pending', [MemberKycController::class, 'pending'])->name('member.kyc.pending');
 });
 Route::group(['middleware' => ['auth', 'member.credentials']], function() {
+    Route::get('select-options/{type}', SelectOptionsController::class)->name('select_options');
     // Dashboard
     Route::get('dashboard', [HomeController::class, 'index'])->name('home');
 

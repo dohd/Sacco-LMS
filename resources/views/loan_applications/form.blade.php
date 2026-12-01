@@ -41,22 +41,8 @@
                             </select>
                             <input type="hidden" name="member_id" value="{{ $currentMember->id }}">
                         @else
-                        <select name="member_id" id="member_id" class="form-select @error('member_id') is-invalid @enderror" required>
+                        <select name="member_id" id="member_id" class="form-select select2-ajax @error('member_id') is-invalid @enderror" data-ajax-url="{{ route('select_options', 'members') }}" data-selected-id="{{ old('member_id', $application->member_id ?? '') }}" data-placeholder="Search members" required>
                             <option value="">Select Member</option>
-
-                            @foreach($members as $member)
-                                <option value="{{ $member->id }}"
-                                    data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
-                                    data-number="{{ $member->membership_number ?? '' }}"
-                                    data-national-id="{{ $member->national_id ?? '' }}"
-                                    data-compulsory-savings="{{ $member->total_compulsory_savings ?? 0 }}"
-                                    data-outstanding="{{ $member->outstanding_loan_balance ?? 0 }}"
-                                    data-monthly-savings="{{ $member->monthly_savings_contribution ?? 0 }}"
-                                    {{ old('member_id') == $member->id ? 'selected' : '' }}>
-                                    {{ $member->membership_number ?? $member->id }} -
-                                    {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
-                                </option>
-                            @endforeach
                         </select>
                         @endif
                         @error('member_id')
@@ -314,19 +300,8 @@
                             <div class="row">
                                 <div class="col-md-4 mb-3">
                                     <label class="form-label">Guarantor Member <span class="text-danger">*</span></label>
-                                    <select name="guarantors[{{ $i }}][member_id]" class="form-select guarantor-member">
+                                    <select name="guarantors[{{ $i }}][member_id]" class="form-select select2-ajax guarantor-member" data-ajax-url="{{ route('select_options', 'members') }}" data-selected-id="{{ $guarantor['member_id'] ?? '' }}" data-placeholder="Search members">
                                         <option value="">Select Member</option>
-                                        @foreach($members as $member)
-                                            <option value="{{ $member->id }}"
-                                                data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
-                                                data-number="{{ $member->membership_number ?? '' }}"
-                                                data-national-id="{{ $member->national_id ?? '' }}"
-                                                data-savings="{{ $member->total_compulsory_savings ?? 0 }}"
-                                                {{ ($guarantor['member_id'] ?? '') == $member->id ? 'selected' : '' }}>
-                                                {{ $member->membership_number ?? $member->id }} -
-                                                {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
-                                            </option>
-                                        @endforeach
                                     </select>
                                 </div>
 
@@ -539,18 +514,8 @@
                             <div class="row">
                                 <div class="col-md-4 mb-3">
                                     <label class="form-label">Member</label>
-                                    <select name="witnesses[{{ $i }}][member_id]" class="form-select witness-member">
+                                    <select name="witnesses[{{ $i }}][member_id]" class="form-select select2-ajax witness-member" data-ajax-url="{{ route('select_options', 'members') }}" data-selected-id="{{ $witness['member_id'] ?? '' }}" data-placeholder="Search members">
                                         <option value="">Not / Unknown Member</option>
-                                        @foreach($members as $member)
-                                            <option value="{{ $member->id }}"
-                                                data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
-                                                data-national-id="{{ $member->national_id ?? '' }}"
-                                                data-phone="{{ $member->phone ?? '' }}"
-                                                {{ ($witness['member_id'] ?? '') == $member->id ? 'selected' : '' }}>
-                                                {{ $member->membership_number ?? $member->id }} -
-                                                {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
-                                            </option>
-                                        @endforeach
                                     </select>
                                 </div>
 
@@ -712,18 +677,8 @@
         <div class="row">
             <div class="col-md-4 mb-3">
                 <label class="form-label">Guarantor Member <span class="text-danger">*</span></label>
-                <select data-name="member_id" class="form-select guarantor-member">
+                <select data-name="member_id" class="form-select select2-ajax guarantor-member" data-ajax-url="{{ route('select_options', 'members') }}" data-placeholder="Search members">
                     <option value="">Select Member</option>
-                    @foreach($members as $member)
-                        <option value="{{ $member->id }}"
-                            data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
-                            data-number="{{ $member->membership_number ?? '' }}"
-                            data-national-id="{{ $member->national_id ?? '' }}"
-                            data-savings="{{ $member->total_compulsory_savings ?? 0 }}">
-                            {{ $member->membership_number ?? $member->id }} -
-                            {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
-                        </option>
-                    @endforeach
                 </select>
             </div>
 
@@ -845,17 +800,8 @@
         <div class="row">
             <div class="col-md-4 mb-3">
                 <label class="form-label">Member</label>
-                <select data-name="member_id" class="form-select witness-member">
+                <select data-name="member_id" class="form-select select2-ajax witness-member" data-ajax-url="{{ route('select_options', 'members') }}" data-placeholder="Search members">
                     <option value="">Not / Unknown Member</option>
-                    @foreach($members as $member)
-                        <option value="{{ $member->id }}"
-                            data-name="{{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}"
-                            data-national-id="{{ $member->national_id ?? '' }}"
-                            data-phone="{{ $member->phone ?? '' }}">
-                            {{ $member->membership_number ?? $member->id }} -
-                            {{ $member->full_name ?? trim(($member->first_name ?? '') . ' ' . ($member->last_name ?? '')) }}
-                        </option>
-                    @endforeach
                 </select>
             </div>
 
@@ -1186,6 +1132,7 @@ $(function () {
 
         assignNames(row, 'guarantors', guarantorIndex++);
         $('#guarantorRows').append(row);
+        initializeSelect2(row.find('.select2-ajax'));
 
         renumberRows();
         calculateGuarantorCoverage();
@@ -1205,6 +1152,7 @@ $(function () {
 
         assignNames(row, 'witnesses', witnessIndex++);
         $('#witnessRows').append(row);
+        initializeSelect2(row.find('.select2-ajax'));
 
         renumberRows();
     });

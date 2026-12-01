@@ -409,11 +409,8 @@
                                                         <summary class="btn btn-sm btn-outline-warning">Replace</summary>
                                                         <form method="POST" action="{{ route('loan_applications.guarantor_replace', [$application, $guarantor]) }}" enctype="multipart/form-data" class="mt-2 mb-0">
                                                             @csrf
-                                                            <select name="member_id" class="form-select form-select-sm mb-1" required>
+                                                            <select name="member_id" class="form-select form-select-sm select2-ajax mb-1" data-ajax-url="{{ route('select_options', 'members') }}" data-exclude-member="{{ $application->member_id }}" data-placeholder="Search replacement guarantor" required>
                                                                 <option value="">New guarantor</option>
-                                                                @foreach($replacementMembers as $candidate)
-                                                                    <option value="{{ $candidate->id }}">{{ $candidate->full_name }} ({{ $candidate->membership_number }})</option>
-                                                                @endforeach
                                                             </select>
                                                             <input type="number" step="0.01" min="0.01" name="savings_offered" class="form-control form-control-sm mb-1" placeholder="Compulsory savings pledged" value="{{ $guarantor->held_amount }}" required>
                                                             <input type="text" name="witness_name" class="form-control form-control-sm mb-1" placeholder="Witness name">

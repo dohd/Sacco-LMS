@@ -56,10 +56,9 @@ class ShareAccountsController extends Controller
     {
         request()->session()->forget(['_old_input', 'errors']);
 
-        $members = Member::all();
         $shareProducts = ShareProduct::all();
 
-        return view('share_accounts.create', compact('members', 'shareProducts'));
+        return view('share_accounts.create', compact('shareProducts'));
     }
 
     /**
@@ -136,10 +135,9 @@ class ShareAccountsController extends Controller
             request()->flash();
         }
 
-        $members = Member::all();
         $shareProducts = ShareProduct::all();
 
-        return view('share_accounts.edit', compact('shareAccount', 'members', 'shareProducts'));
+        return view('share_accounts.edit', compact('shareAccount', 'shareProducts'));
     }
 
     /**

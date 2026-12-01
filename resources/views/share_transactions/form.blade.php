@@ -25,24 +25,13 @@
 
                         <select name="share_account_id"
                                 id="share_account_id"
-                                class="form-select @error('share_account_id') is-invalid @enderror"
+                                class="form-select select2-ajax @error('share_account_id') is-invalid @enderror"
+                                data-ajax-url="{{ route('select_options', 'share-accounts') }}"
+                                data-selected-id="{{ old('share_account_id', $shareTransaction->share_account_id ?? '') }}"
+                                data-placeholder="Search account number or member"
                                 required>
 
                             <option value="">Select share account</option>
-
-                            @foreach($shareAccounts as $account)
-                                <option value="{{ $account->id }}"
-                                        data-member="{{ optional($account->member)->full_name }}"
-                                        data-account-number="{{ $account->account_number }}"
-                                        data-unit-value="{{ optional($account->shareProduct)->unit_value }}"
-                                        data-running-units="{{ $account->total_units }}"
-                                        data-running-balance="{{ $account->share_balance }}"
-                                        data-status="{{ $account->status }}"
-                                        {{ old('share_account_id') == $account->id ? 'selected' : '' }}
-                                    >
-                                        {{ $account->account_number }} - {{ @$account->member->membership_number }} {{ @$account->member->full_name }}
-                                </option>
-                            @endforeach
 
                         </select>
 

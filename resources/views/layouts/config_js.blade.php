@@ -41,8 +41,54 @@ function flashMessage(data) {
 /**
  * Initiate select2
  **/
-$('.select2').each(function() {
-    $(this).css('width', '100%').select2({allowClear: true});
+function attachSelect2Result($option, result) {
+    $option.data('select2-result', result);
+    Object.keys(result).forEach(key => $option.attr('data-' + key.replace(/_/g, '-'), result[key]));
+}
+
+function initializeSelect2($select) {
+    if (!$select.length || $select.hasClass('select2-hidden-accessible')) return;
+
+    const ajaxUrl = $select.data('ajax-url');
+    const options = {
+        width: '100%',
+        allowClear: !$select.prop('required'),
+        placeholder: $select.data('placeholder') || 'Select an option',
+    };
+
+    if (ajaxUrl) {
+        options.minimumInputLength = 0;
+        options.ajax = {
+            url: ajaxUrl,
+            dataType: 'json',
+            delay: 250,
+            data: params => ({q: params.term || '', page: params.page || 1, active: $select.data('active') || '', exclude_member_id: $select.data('exclude-member') || ''}),
+            processResults: response => response,
+            cache: true,
+        };
+    }
+
+    $select.css('width', '100%').select2(options);
+
+    if (ajaxUrl && $select.data('selected-id') && !$select.val()) {
+        $.getJSON(ajaxUrl, {id: $select.data('selected-id'), active: $select.data('active') || ''}).done(response => {
+            const option = response.results && response.results[0];
+            if (!option) return;
+            const selected = new Option(option.text, option.id, true, true);
+            attachSelect2Result($(selected), option);
+            $select.append(selected).trigger('change');
+        });
+    }
+}
+
+$('.select2, .select2-ajax').each(function() {
+    initializeSelect2($(this));
+});
+
+$(document).on('select2:select', '.select2, .select2-ajax', function(event) {
+    const result = event.params.data || {};
+    const option = $(this).find('option:selected');
+    attachSelect2Result(option, result);
 });
 
 $(() => {

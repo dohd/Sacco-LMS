@@ -60,9 +60,7 @@ class ShareTransactionsController extends Controller
     {
         request()->session()->forget(['_old_input', 'errors']);
 
-        $shareAccounts = ShareAccount::all();
-
-        return view('share_transactions.create', compact('shareAccounts'));
+        return view('share_transactions.create');
     }
 
     /**
@@ -199,9 +197,7 @@ class ShareTransactionsController extends Controller
             request()->flash();
         }
 
-        $shareAccounts = ShareAccount::all();
-
-        return view('share_transactions.edit', compact('shareTransaction', 'shareAccounts'));
+        return view('share_transactions.edit', compact('shareTransaction'));
     }
 
     /**

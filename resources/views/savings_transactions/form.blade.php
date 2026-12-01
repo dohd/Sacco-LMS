@@ -12,17 +12,8 @@
         <div class="row">
             <div class="col-md-4 mb-3">
                 <label class="form-label">Savings Account <span class="text-danger">*</span></label>
-                <select name="savings_account_id" id="savings_account_id" class="form-select" required>
+                <select name="savings_account_id" id="savings_account_id" class="form-select select2-ajax" data-ajax-url="{{ route('select_options', 'savings-accounts') }}" data-selected-id="{{ old('savings_account_id', $transx->savings_account_id ?? '') }}" data-placeholder="Search account number or member" required>
                     <option value="">Select Savings Account</option>
-
-                    @foreach($savingsAccounts as $account)
-                        <option value="{{ $account->id }}"
-                            data-balance="{{ $account->available_balance ?? $account->ledger_balance ?? 0 }}"
-                            {{ old('savings_account_id', @$transx->savings_account_id ?? '') == $account->id ? 'selected' : '' }}>
-                            {{ $account->account_number }}
-                            - {{ $account->member->full_name ?? '' }}
-                        </option>
-                    @endforeach
                 </select>
             </div>
 
@@ -170,16 +161,12 @@
 
                 <select name="destination_savings_account_id"
                         id="destination_savings_account_id"
-                        class="form-select">
+                        class="form-select select2-ajax"
+                        data-ajax-url="{{ route('select_options', 'savings-accounts') }}"
+                        data-placeholder="Search destination account">
 
                     <option value="">Select Destination Account</option>
 
-                    @foreach($savingsAccounts as $account)
-                        <option value="{{ $account->id }}">
-                            {{ $account->account_number }}
-                            - {{ $account->member->full_name ?? '' }}
-                        </option>
-                    @endforeach
                 </select>
             </div>
         </div>

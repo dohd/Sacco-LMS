@@ -74,9 +74,7 @@ class SavingsTransactionsController extends Controller
      */
     public function create()
     {
-        $savingsAccounts = $this->visibleAccounts()->get();
-
-        return view('savings_transactions.create', compact('savingsAccounts'));
+        return view('savings_transactions.create');
     }
 
     /**
@@ -578,9 +576,7 @@ class SavingsTransactionsController extends Controller
      */
     public function edit(SavingsTransaction $savingsTransaction)
     {
-        $savingsAccounts = $this->visibleAccounts()->get();
-
-        return view('savings_transactions.edit', compact('savingsTransaction', 'savingsAccounts'));
+        return view('savings_transactions.edit', compact('savingsTransaction'));
     }
 
     /**

@@ -33,7 +33,12 @@
                                 @if (!empty($filter['locked']))
                                     <select class="form-select" id="{{ $filter['name'] }}" disabled>
                                 @else
-                                    <select class="form-select" id="{{ $filter['name'] }}" name="{{ $filter['name'] }}">
+                                    <select class="form-select @if ($filter['name'] === 'member_id') select2-ajax @endif" id="{{ $filter['name'] }}" name="{{ $filter['name'] }}"
+                                        @if ($filter['name'] === 'member_id')
+                                            data-ajax-url="{{ route('select_options', 'members') }}"
+                                            data-selected-id="{{ $filter['value'] }}"
+                                            data-placeholder="Search member number or name"
+                                        @endif>
                                 @endif
                                     @foreach ($filter['options'] as $value => $label)
                                         <option

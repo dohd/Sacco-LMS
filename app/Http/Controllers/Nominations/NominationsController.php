@@ -36,9 +36,8 @@ class NominationsController extends Controller
         request()->session()->forget(['_old_input', 'errors']);
 
         $currentMember = $this->currentMember();
-        $members = $currentMember ? collect([$currentMember]) : Member::all();
         $currentMemberId = $currentMember ? $currentMember->id : null;
-        return view('nominations.create', compact('members', 'currentMemberId'));
+        return view('nominations.create', compact('currentMember', 'currentMemberId'));
     }
 
     /**
@@ -190,9 +189,8 @@ class NominationsController extends Controller
             $request->flash();
         }
 
-        $members = $currentMember ? collect([$currentMember]) : Member::all();
         $currentMemberId = $currentMember ? $currentMember->id : null;
-        return view('nominations.edit', compact('nomination', 'members', 'currentMemberId'));
+        return view('nominations.edit', compact('nomination', 'currentMember', 'currentMemberId'));
     }
 
     /**

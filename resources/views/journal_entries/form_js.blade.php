@@ -43,18 +43,14 @@ $(function () {
 
                 <td>
                     <select name="lines[${lineIndex}][account_id]"
-                            class="form-select account-select"
+                            class="form-select select2-ajax account-select"
+                            data-ajax-url="{{ route('select_options', 'accounts') }}"
+                            data-placeholder="Search chart of accounts"
                             required>
 
                         <option value="">
                             Select Account
                         </option>
-
-                        @foreach($accounts as $account)
-                            <option value="{{ $account->id }}">
-                                {{ $account->code }} - {{ $account->name }}
-                            </option>
-                        @endforeach
 
                     </select>
                 </td>
@@ -88,6 +84,7 @@ $(function () {
         `;
 
         $('#journalLines tbody').append(row);
+        initializeSelect2($('#journalLines tbody tr:last .select2-ajax'));
 
         lineIndex++;
     });
