@@ -14,9 +14,11 @@
         @if ($errors->any())
             <div class="alert alert-danger" role="alert">
                 Please review the highlighted fields and submit the form again.
-                @error('employment_or_business')
-                    <div>{{ $message }}</div>
-                @enderror
+                <ul class="mb-0 mt-2">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             </div>
         @endif
 

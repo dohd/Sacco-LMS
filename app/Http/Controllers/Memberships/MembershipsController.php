@@ -13,6 +13,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -44,9 +45,9 @@ class MembershipsController extends Controller
      */
     public function create()
     {
-        request()->session()->forget(['_old_input', 'errors']);
+        $stagedDocuments = request()->session()->get($this->applicationDocumentsSessionKey(request()), []);
 
-        return view('memberships.create');
+        return view('memberships.create', compact('stagedDocuments'));
     }
 
     /**
@@ -57,14 +58,31 @@ class MembershipsController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $documentFields = $this->applicationDocumentFields();
+        $sessionKey = $this->applicationDocumentsSessionKey($request);
+        $stagedDocuments = $this->availableStagedDocuments($request, $sessionKey);
+
+        $actionValidator = Validator::make($request->all(), [
             'submission_action' => ['required', Rule::in(['draft', 'submit'])],
         ]);
+        if ($actionValidator->fails()) {
+            $documentValidator = Validator::make($request->all(), $this->applicationDocumentRules());
+            $actionValidator->errors()->merge($documentValidator->errors()->getMessages());
+            try {
+                $this->preserveApplicationUploads($request, $documentFields, $stagedDocuments, $documentValidator);
+            } catch (\Throwable $exception) {
+                report($exception);
+                $actionValidator->errors()->add('documents', 'Some selected files could not be kept. Please reselect those files before submitting again.');
+            }
+            $request->session()->put($sessionKey, $stagedDocuments);
+
+            return back()->withInput($request->except($documentFields))->withErrors($actionValidator);
+        }
 
         $isDraft = $request->input('submission_action') === 'draft';
         $required = $isDraft ? 'nullable' : 'required';
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'submission_action' => ['required', Rule::in(['draft', 'submit'])],
             'application_channel' => ['nullable', Rule::in(['web', 'mobile', 'office', 'agent', 'import'])],
 
@@ -128,32 +146,31 @@ class MembershipsController extends Controller
             'application_date' => ['nullable', 'date', 'before_or_equal:today'],
         ]);
 
+        if ($validator->fails()) {
+            try {
+                $this->preserveApplicationUploads($request, $documentFields, $stagedDocuments, $validator);
+            } catch (\Throwable $exception) {
+                report($exception);
+                $validator->errors()->add('documents', 'Some selected files could not be kept. Please reselect those files before submitting again.');
+            }
+            $request->session()->put($sessionKey, $stagedDocuments);
+
+            return back()->withInput($request->except($documentFields))->withErrors($validator);
+        }
+
+        $validated = $validator->validated();
+
         $applicationNumber = $this->generateApplicationNumber();
-        $uploadedPaths = [];
+        $finalPaths = [];
 
         try {
+            $this->preserveApplicationUploads($request, $documentFields, $stagedDocuments);
+            $request->session()->put($sessionKey, $stagedDocuments);
             $payload = Arr::except($validated, ['submission_action']);
-
-            $documentFields = [
-                'national_id_front',
-                'national_id_back',
-                'passport_photo_1',
-                'passport_photo_2',
-                'nominee_form',
-                'applicant_signature',
-            ];
-
             foreach ($documentFields as $field) {
                 unset($payload[$field]);
-
-                if (!$request->hasFile($field))  continue;
-
-                $directory = "memberships/{$applicationNumber}/{$field}";
-                $path = $request->file($field)->store($directory, 'private');
-
-                $payload[$field] = $path;
-                $uploadedPaths[] = $path;
             }
+            $payload = array_merge($payload, $this->copyStagedApplicationDocuments($stagedDocuments, $applicationNumber, $finalPaths));
 
             $payload['application_number'] = $applicationNumber;
             $payload['application_channel'] = $validated['application_channel'] ?? 'web';
@@ -176,6 +193,7 @@ class MembershipsController extends Controller
 
             // create membership
             $application = DB::transaction(fn() => MemberApplication::create($payload));
+            $this->finishApplicationDocumentUploads($request, $sessionKey, $stagedDocuments);
 
             if ($isDraft) {
                 return redirect()
@@ -186,10 +204,9 @@ class MembershipsController extends Controller
             return redirect()
                 ->route('memberships.show', $application)
                 ->with('success', "Application {$application->application_number} was submitted successfully.");
-        } catch (\Exception $e) {
-            if ($uploadedPaths !== []) {
-                Storage::disk('private')->delete($uploadedPaths);
-            }
+        } catch (\Throwable $e) {
+            $this->removeFinalApplicationDocuments($finalPaths);
+            $request->session()->put($sessionKey, $stagedDocuments);
 
             $message = $isDraft
                 ? 'The draft could not be saved. Please try again.'
@@ -224,7 +241,9 @@ class MembershipsController extends Controller
             $request->flash();
         }
 
-        return view('memberships.edit', compact('membership'));
+        $stagedDocuments = $request->session()->get($this->applicationDocumentsSessionKey($request, $membership->id), []);
+
+        return view('memberships.edit', compact('membership', 'stagedDocuments'));
     }
 
     /**
@@ -236,14 +255,31 @@ class MembershipsController extends Controller
      */
     public function update(Request $request, MemberApplication $membership)
     {
-        $request->validate([
+        $documentFields = $this->applicationDocumentFields();
+        $sessionKey = $this->applicationDocumentsSessionKey($request, $membership->id);
+        $stagedDocuments = $this->availableStagedDocuments($request, $sessionKey);
+
+        $actionValidator = Validator::make($request->all(), [
             'submission_action' => ['required', Rule::in(['draft', 'submit'])],
         ]);
+        if ($actionValidator->fails()) {
+            $documentValidator = Validator::make($request->all(), $this->applicationDocumentRules());
+            $actionValidator->errors()->merge($documentValidator->errors()->getMessages());
+            try {
+                $this->preserveApplicationUploads($request, $documentFields, $stagedDocuments, $documentValidator);
+            } catch (\Throwable $exception) {
+                report($exception);
+                $actionValidator->errors()->add('documents', 'Some selected files could not be kept. Please reselect those files before submitting again.');
+            }
+            $request->session()->put($sessionKey, $stagedDocuments);
+
+            return back()->withInput($request->except($documentFields))->withErrors($actionValidator);
+        }
 
         $isDraft = $request->input('submission_action') === 'draft';
         $required = $isDraft ? 'nullable' : 'required';
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'submission_action' => ['required', Rule::in(['draft', 'submit'])],
             'application_channel' => ['nullable', Rule::in(['web', 'mobile', 'office', 'agent', 'import'])],
 
@@ -307,33 +343,32 @@ class MembershipsController extends Controller
             'application_date' => ['nullable', 'date', 'before_or_equal:today'],
         ]);
 
+        if ($validator->fails()) {
+            try {
+                $this->preserveApplicationUploads($request, $documentFields, $stagedDocuments, $validator);
+            } catch (\Throwable $exception) {
+                report($exception);
+                $validator->errors()->add('documents', 'Some selected files could not be kept. Please reselect those files before submitting again.');
+            }
+            $request->session()->put($sessionKey, $stagedDocuments);
+
+            return back()->withInput($request->except($documentFields))->withErrors($validator);
+        }
+
+        $validated = $validator->validated();
+
         $application = $membership;
         $applicationNumber = $application->application_number;
-        $uploadedPaths = [];
+        $finalPaths = [];
 
         try {
+            $this->preserveApplicationUploads($request, $documentFields, $stagedDocuments);
+            $request->session()->put($sessionKey, $stagedDocuments);
             $payload = Arr::except($validated, ['submission_action']);
-
-            $documentFields = [
-                'national_id_front',
-                'national_id_back',
-                'passport_photo_1',
-                'passport_photo_2',
-                'nominee_form',
-                'applicant_signature',
-            ];
-
             foreach ($documentFields as $field) {
                 unset($payload[$field]);
-
-                if (!$request->hasFile($field))  continue;
-
-                $directory = "memberships/{$applicationNumber}/{$field}";
-                $path = $request->file($field)->store($directory, 'private');
-
-                $payload[$field] = $path;
-                $uploadedPaths[] = $path;
             }
+            $payload = array_merge($payload, $this->copyStagedApplicationDocuments($stagedDocuments, $applicationNumber, $finalPaths));
 
             $payload['application_number'] = $applicationNumber;
             $payload['application_channel'] = $validated['application_channel'] ?? 'web';
@@ -345,6 +380,7 @@ class MembershipsController extends Controller
 
             // update membership
             DB::transaction(fn() => $application->update($payload));
+            $this->finishApplicationDocumentUploads($request, $sessionKey, $stagedDocuments);
 
             if ($isDraft) {
                 return redirect()
@@ -356,10 +392,9 @@ class MembershipsController extends Controller
                 ->route('memberships.show', $application)
                 ->with('success', "Application {$application->application_number} was submitted successfully.");
 
-        } catch (\Exception $e) {
-            if ($uploadedPaths !== []) {
-                Storage::disk('private')->delete($uploadedPaths);
-            }
+        } catch (\Throwable $e) {
+            $this->removeFinalApplicationDocuments($finalPaths);
+            $request->session()->put($sessionKey, $stagedDocuments);
 
             $message = $isDraft
                 ? 'The draft could not be updated. Please try again.'
@@ -378,6 +413,119 @@ class MembershipsController extends Controller
     public function destroy($id)
     {
         //
+    }
+
+    private function applicationDocumentFields(): array
+    {
+        return [
+            'national_id_front',
+            'national_id_back',
+            'passport_photo_1',
+            'passport_photo_2',
+            'nominee_form',
+            'applicant_signature',
+        ];
+    }
+
+    private function applicationDocumentRules(): array
+    {
+        return [
+            'national_id_front' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'national_id_back' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'passport_photo_1' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'passport_photo_2' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'nominee_form' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'applicant_signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ];
+    }
+
+    private function applicationDocumentsSessionKey(Request $request, ?int $applicationId = null): string
+    {
+        return 'application_staged_documents_' . $request->user()->id . '_' . ($applicationId ?: 'new');
+    }
+
+    private function availableStagedDocuments(Request $request, string $sessionKey): array
+    {
+        $stagedDocuments = $request->session()->get($sessionKey, []);
+        foreach ($stagedDocuments as $field => $path) {
+            if (!Storage::disk('private')->exists($path)) {
+                unset($stagedDocuments[$field]);
+            }
+        }
+
+        $request->session()->put($sessionKey, $stagedDocuments);
+
+        return $stagedDocuments;
+    }
+
+    private function preserveApplicationUploads(Request $request, array $fields, array &$stagedDocuments, $validator = null): void
+    {
+        foreach ($fields as $field) {
+            if (!$request->hasFile($field) || ($validator && $validator->errors()->has($field))) {
+                continue;
+            }
+
+            $file = $request->file($field);
+            if (!$file->isValid()) {
+                continue;
+            }
+
+            $temporaryPath = $file->store('temporary/membership-applications/' . $request->user()->id, 'private');
+            if (!$temporaryPath) {
+                throw new \RuntimeException("The {$field} upload could not be preserved.");
+            }
+
+            if (!empty($stagedDocuments[$field])) {
+                Storage::disk('private')->delete($stagedDocuments[$field]);
+            }
+
+            $stagedDocuments[$field] = $temporaryPath;
+        }
+    }
+
+    private function copyStagedApplicationDocuments(array $stagedDocuments, string $applicationNumber, array &$finalPaths): array
+    {
+        $paths = [];
+        foreach ($stagedDocuments as $field => $temporaryPath) {
+            if (!in_array($field, $this->applicationDocumentFields(), true) || !Storage::disk('private')->exists($temporaryPath)) {
+                continue;
+            }
+
+            $extension = pathinfo($temporaryPath, PATHINFO_EXTENSION);
+            $finalPath = "memberships/{$applicationNumber}/{$field}/" . Str::uuid() . ($extension ? ".{$extension}" : '');
+            if (!Storage::disk('private')->copy($temporaryPath, $finalPath)) {
+                throw new \RuntimeException("The {$field} document could not be prepared.");
+            }
+
+            $paths[$field] = $finalPath;
+            $finalPaths[] = $finalPath;
+        }
+
+        return $paths;
+    }
+
+    private function finishApplicationDocumentUploads(Request $request, string $sessionKey, array $stagedDocuments): void
+    {
+        try {
+            Storage::disk('private')->delete(array_values($stagedDocuments));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        $request->session()->forget($sessionKey);
+    }
+
+    private function removeFinalApplicationDocuments(array $paths): void
+    {
+        if (!$paths) {
+            return;
+        }
+
+        try {
+            Storage::disk('private')->delete($paths);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function approve(MemberApplication $membership)

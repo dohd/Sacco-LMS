@@ -583,6 +583,16 @@
             <div class="alert alert-info">
                 Upload clear JPG, JPEG, PNG or PDF files. The recommended maximum size is 5 MB per file.
             </div>
+            @if(!empty($stagedDocuments ?? []))
+                <div class="alert alert-secondary">
+                    Files selected before the error are being kept for this submission:
+                    <ul class="mb-0 mt-2">
+                        @foreach($stagedDocuments as $field => $path)
+                            <li>{{ ucwords(str_replace('_', ' ', $field)) }} ({{ basename($path) }})</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             <div class="row g-4">
                 <div class="col-md-6">
                     <label for="national_id_front" class="form-label">
@@ -595,7 +605,7 @@
                         accept=".jpg,.jpeg,.png,.pdf"
                         data-preview="#nationalIdFrontPreview"
                         class="form-control document-input @error('national_id_front') is-invalid @enderror"
-                        @if(($memberKycMode ?? false) && empty($application->national_id_front)) required @endif
+                        @if(($memberKycMode ?? false) && empty($application->national_id_front) && empty($stagedDocuments['national_id_front'] ?? null)) required @endif
                     >
                     <img
                         id="nationalIdFrontPreview"
@@ -617,7 +627,7 @@
                         accept=".jpg,.jpeg,.png,.pdf"
                         data-preview="#nationalIdBackPreview"
                         class="form-control document-input @error('national_id_back') is-invalid @enderror"
-                        @if(($memberKycMode ?? false) && empty($application->national_id_back)) required @endif
+                        @if(($memberKycMode ?? false) && empty($application->national_id_back) && empty($stagedDocuments['national_id_back'] ?? null)) required @endif
                     >
                     <img
                         id="nationalIdBackPreview"
