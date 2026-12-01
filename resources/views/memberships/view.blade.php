@@ -283,11 +283,25 @@
                                         <strong class="d-block mb-2">{{ $label }}</strong>
 
                                         @if($application->$field)
-                                            <a href="{{ route('documents.show', ['path' => $application->$field]) }}"
-                                               target="_blank"
-                                               class="btn btn-sm btn-outline-primary">
-                                                View Document
-                                            </a>
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <a href="{{ route('documents.show', ['path' => $application->$field]) }}"
+                                                   target="_blank"
+                                                   class="btn btn-sm btn-outline-primary">
+                                                    Preview
+                                                </a>
+                                                @if($canDetachDocuments)
+                                                    <form method="POST"
+                                                          action="{{ route('memberships.documents.detach', ['membership' => $application->id, 'field' => $field]) }}"
+                                                          class="m-0"
+                                                          onsubmit="return confirm(@json('Detach and permanently delete ' . $label . '?'))">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                            Detach
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
                                         @else
                                             <span class="text-muted">Not uploaded</span>
                                         @endif

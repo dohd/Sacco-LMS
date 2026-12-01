@@ -225,7 +225,68 @@ class MembershipsController extends Controller
     public function show(MemberApplication $membership)
     {
         $application = $membership;
-        return view('memberships.view', compact('application'));
+        $member = auth()->user()->member;
+        $canDetachDocuments = $this->hasSaccoPermission('approve-membership')
+            || ($member
+                && (int) $member->member_application_id === (int) $application->id
+                && $member->kyc_status !== 'complete');
+
+        return view('memberships.view', compact('application', 'canDetachDocuments'));
+    }
+
+    public function detachDocument(MemberApplication $membership, string $field): RedirectResponse
+    {
+        $user = auth()->user();
+        $member = $user->member;
+        $isStaff = $this->hasSaccoPermission('approve-membership');
+
+        if (!$isStaff) {
+            abort_unless($member && (int) $member->member_application_id === (int) $membership->id, 403);
+
+            if ($member->kyc_status === 'complete') {
+                return redirect()->route('memberships.show', $membership)
+                    ->with('warning', 'Your KYC details have been verified, so supporting documents can no longer be changed. Contact an administrator if a correction is needed.');
+            }
+        }
+
+        abort_unless(in_array($field, $this->applicationDocumentFields(), true), 404);
+
+        $detachedPath = null;
+        try {
+            DB::transaction(function () use ($membership, $field, &$detachedPath) {
+                $application = MemberApplication::whereKey($membership->id)->lockForUpdate()->firstOrFail();
+                $detachedPath = $application->{$field};
+
+                if ($detachedPath) {
+                    $application->update([$field => null]);
+                }
+            });
+        } catch (\Throwable $exception) {
+            return errorHandler('The supporting document could not be detached. Please try again.', $exception);
+        }
+
+        if (!$detachedPath) {
+            return redirect()->route('memberships.show', $membership)
+                ->with('info', 'That supporting document is already detached.');
+        }
+
+        try {
+            $disk = Storage::disk('private');
+            if (!$disk->delete($detachedPath) && $disk->exists($detachedPath)) {
+                report(new \RuntimeException('Detached membership document could not be deleted from private storage.'));
+
+                return redirect()->route('memberships.show', $membership)
+                    ->with('warning', 'The document was detached from the application, but its stored file could not be removed.');
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route('memberships.show', $membership)
+                ->with('warning', 'The document was detached from the application, but its stored file could not be removed.');
+        }
+
+        return redirect()->route('memberships.show', $membership)
+            ->with('success', 'The supporting document was detached and deleted.');
     }
 
     /**

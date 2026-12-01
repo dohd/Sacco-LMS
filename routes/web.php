@@ -88,6 +88,7 @@ Route::group(['middleware' => ['auth', 'member.credentials']], function() {
     Route::patch('memberships/reject/{membership}', [MembershipsController::class, 'reject'])->name('memberships.reject');
     Route::patch('memberships/review/{membership}', [MembershipsController::class, 'review'])->name('memberships.review');
     Route::patch('memberships/{membership}/verify-kyc', [MembershipsController::class, 'verifyKyc'])->name('memberships.verify_kyc');
+    Route::delete('memberships/{membership}/documents/{field}', [MembershipsController::class, 'detachDocument'])->name('memberships.documents.detach');
     Route::resource('memberships', MembershipsController::class);
 
     Route::patch('nominations/approve/{nomination}', [NominationsController::class, 'approve'])->name('nominations.approve');

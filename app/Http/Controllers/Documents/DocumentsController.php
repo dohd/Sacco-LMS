@@ -72,10 +72,18 @@ class DocumentsController extends Controller
         $disk = Storage::disk(self::DISK);
         abort_unless($disk->exists($path), 404);
 
-        return $disk->response($path, null, [
+        $headers = [
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
-        ]);
+        ];
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $previewableExtensions = ['pdf', 'jpg', 'jpeg', 'png'];
+
+        if (!in_array($extension, $previewableExtensions, true)) {
+            return $disk->download($path, basename($path), $headers);
+        }
+
+        return $disk->response($path, null, $headers);
     }
 
     /**
