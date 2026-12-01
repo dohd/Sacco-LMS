@@ -120,9 +120,9 @@
                         </div>
                         <h6 class="mb-0">
                             @if($user->last_login_at)
-                                {{ $user->last_login_at->format('d M Y') }}
+                                {{ dateFormat($user->last_login_at, 'd M Y') }}
                                 <div class="text-muted small">
-                                    {{ $user->last_login_at->format('H:i') }}
+                                    {{ dateFormat($user->last_login_at, 'H:i') }}
                                 </div>
                             @else
                                 Never logged in
@@ -221,7 +221,7 @@
                         </div>
                         <div>
                             {{ $user->last_login_at
-                                ? $user->last_login_at->format('d M Y H:i')
+                                ? dateFormat($user->last_login_at, 'd M Y H:i')
                                 : 'Never logged in' }}
                         </div>
                     </div>
@@ -230,7 +230,7 @@
                             Account Created
                         </div>
                         <div>
-                            {{ optional($user->created_at)->format('d M Y H:i') }}
+                            {{ dateFormat($user->created_at, 'd M Y H:i') }}
                         </div>
                     </div>
                     <div class="col-md-4 mb-4">
@@ -238,7 +238,7 @@
                             Last Updated
                         </div>
                         <div>
-                            {{ optional($user->updated_at)->format('d M Y H:i') }}
+                            {{ dateFormat($user->updated_at, 'd M Y H:i') }}
                         </div>
                     </div>
                 </div>
@@ -295,8 +295,7 @@
                             Created
                         </div>
                         <div>
-                            {{ optional($user->created_at)
-                                ->format('d M Y H:i') }}
+                            {{ dateFormat($user->created_at, 'd M Y H:i') }}
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -304,8 +303,7 @@
                             Updated
                         </div>
                         <div>
-                            {{ optional($user->updated_at)
-                                ->format('d M Y H:i') }}
+                            {{ dateFormat($user->updated_at, 'd M Y H:i') }}
                         </div>
                     </div>
                 </div>

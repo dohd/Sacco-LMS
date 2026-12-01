@@ -57,7 +57,7 @@
                         <input type="date"
                                class="form-control"
                                name="effective_from"
-                               value="{{ old('effective_from', isset($loanProduct->effective_from) ? $loanProduct->effective_from->format('Y-m-d') : '') }}">
+                               value="{{ old('effective_from', isset($loanProduct->effective_from) ? dateFormat($loanProduct->effective_from, 'Y-m-d') : '') }}">
                     </div>
                     <div class="col-md-3 mb-3">
                         <label class="form-label">
@@ -66,7 +66,7 @@
                         <input type="date"
                                class="form-control"
                                name="effective_to"
-                               value="{{ old('effective_to', isset($loanProduct->effective_to) ? $loanProduct->effective_to->format('Y-m-d') : '') }}">
+                               value="{{ old('effective_to', isset($loanProduct->effective_to) ? dateFormat($loanProduct->effective_to, 'Y-m-d') : '') }}">
                     </div>
                 </div>
             </div>

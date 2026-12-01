@@ -109,14 +109,14 @@
                                         value="{{ $period->id }}"
                                         @selected((string) old('accounting_period_id', $selected['accounting_period_id'] ?? '') === (string) $period->id)
                                     >
-                                        {{ $period->name }} ({{ $period->start_date->format('d/m/Y') }} &ndash; {{ $period->end_date->format('d/m/Y') }})
+                                        {{ $period->name }} ({{ dateFormat($period->start_date, 'd/m/Y') }} &ndash; {{ dateFormat($period->end_date, 'd/m/Y') }})
                                     </option>
                                 @endforeach
                             </select>
                             @if ($selectedAccountingPeriod)
                                 <small class="text-muted">
                                     Opening date comes from the selected period end date:
-                                    {{ $selectedAccountingPeriod->end_date->format('d/m/Y') }}.
+                                    {{ dateFormat($selectedAccountingPeriod->end_date, 'd/m/Y') }}.
                                 </small>
                             @endif
                         @else

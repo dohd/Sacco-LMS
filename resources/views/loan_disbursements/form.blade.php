@@ -21,7 +21,7 @@
         <input type="text" name="{{ $field }}" class="form-control" value="{{ old($field, $loanDisbursement->$field) }}">
     @endforeach
     <label class="mt-2">Payment date</label>
-    <input type="date" name="disbursement_date" class="form-control" required value="{{ old('disbursement_date', \Carbon\Carbon::parse($loanDisbursement->disbursement_date)->format('Y-m-d')) }}">
+    <input type="date" name="disbursement_date" class="form-control" required value="{{ old('disbursement_date', dateFormat($loanDisbursement->disbursement_date, 'Y-m-d')) }}">
     <label class="mt-2">Remarks</label>
     <textarea name="remarks" class="form-control">{{ old('remarks', $loanDisbursement->remarks) }}</textarea>
     <button class="btn btn-primary mt-3" type="submit">Save payment details</button>

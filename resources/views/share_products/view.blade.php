@@ -288,7 +288,7 @@
                             <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
                                 <span><i class="bi bi-dot text-primary"></i>{{ $label }}</span>
                                 <span class="text-end">
-                                    <span class="fw-semibold">{{ $date ? $date->format('d M Y, h:i A') : '—' }}</span>
+                                    <span class="fw-semibold">{{ $date ? dateFormat($date, 'd M Y, h:i A') : '—' }}</span>
                                     @if ($date)
                                         <br><small class="text-muted">{{ $date->diffForHumans() }}</small>
                                     @endif

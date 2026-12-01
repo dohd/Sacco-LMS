@@ -21,7 +21,7 @@
 
         $date = function ($value) {
             return $value
-                ? \Carbon\Carbon::parse($value)->format('d M Y')
+                ? dateFormat($value, 'd M Y')
                 : '—';
         };
 
@@ -726,7 +726,7 @@
                             Created
                         </div>
                         <div>
-                            {{ optional($loan->created_at)->format('d M Y H:i') }}
+                            {{ dateFormat($loan->created_at, 'd M Y H:i') }}
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -734,7 +734,7 @@
                             Last Updated
                         </div>
                         <div>
-                            {{ optional($loan->updated_at)->format('d M Y H:i') }}
+                            {{ dateFormat($loan->updated_at, 'd M Y H:i') }}
                         </div>
                     </div>
                 </div>
@@ -840,7 +840,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">First repayment date</label>
-                            <input type="date" name="first_repayment_date" class="form-control" @unless($loan->is_opening_balance) min="{{ today()->addDay()->toDateString() }}" @endunless value="{{ old('first_repayment_date', $loan->is_opening_balance && $loan->first_repayment_date ? \Carbon\Carbon::parse($loan->first_repayment_date)->toDateString() : today()->addMonthNoOverflow()->toDateString()) }}" required>
+                            <input type="date" name="first_repayment_date" class="form-control" @unless($loan->is_opening_balance) min="{{ today()->addDay()->toDateString() }}" @endunless value="{{ old('first_repayment_date', $loan->is_opening_balance && $loan->first_repayment_date ? dateFormat($loan->first_repayment_date, 'Y-m-d') : today()->addMonthNoOverflow()->toDateString()) }}" required>
                         </div>
                         <div class="mb-0">
                             <label class="form-label">Restructuring reason</label>

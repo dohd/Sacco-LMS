@@ -328,13 +328,13 @@
                         <div class="mb-3">
                             <div class="text-muted small">Created</div>
                             <div class="fw-semibold">
-                                {{ optional($shareTransaction->created_at)->format('d M Y H:i') }}
+                                {{ dateFormat($shareTransaction->created_at, 'd M Y H:i') }}
                             </div>
                         </div>
                         <div>
                             <div class="text-muted small">Last Updated</div>
                             <div class="fw-semibold">
-                                {{ optional($shareTransaction->updated_at)->format('d M Y H:i') }}
+                                {{ dateFormat($shareTransaction->updated_at, 'd M Y H:i') }}
                             </div>
                         </div>
                     </div>

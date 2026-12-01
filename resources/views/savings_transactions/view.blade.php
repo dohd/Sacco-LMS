@@ -81,7 +81,7 @@
                     </div>
                     <div class="col-md-4 text-md-end mt-2 mt-md-0">
                         <small class="text-muted">
-                            {{ \Carbon\Carbon::parse($tranx->transaction_date)->format('d M Y') }}
+                            {{ dateFormat($tranx->transaction_date, 'd M Y') }}
                         </small>
                     </div>
                 </div>
@@ -317,7 +317,7 @@
                                 Transaction Date
                             </div>
                             <div class="col-sm-7">
-                                {{ \Carbon\Carbon::parse($tranx->transaction_date)->format('d M Y') }}
+                                {{ dateFormat($tranx->transaction_date, 'd M Y') }}
                             </div>
                         </div>
                         <div class="row mb-3">
@@ -325,7 +325,7 @@
                                 Value Date
                             </div>
                             <div class="col-sm-7">
-                                {{ \Carbon\Carbon::parse($tranx->value_date)->format('d M Y') }}
+                                {{ dateFormat($tranx->value_date, 'd M Y') }}
                             </div>
                         </div>
                         <div class="row mb-3">
@@ -370,7 +370,7 @@
                                 Created
                             </div>
                             <div class="col-sm-7">
-                                {{ $tranx->created_at->format('d M Y H:i:s') }}
+                                {{ dateFormat($tranx->created_at, 'd M Y H:i:s') }}
                             </div>
                         </div>
                         <div class="row">
@@ -378,7 +378,7 @@
                                 Last Updated
                             </div>
                             <div class="col-sm-7">
-                                {{ $tranx->updated_at->format('d M Y H:i:s') }}
+                                {{ dateFormat($tranx->updated_at, 'd M Y H:i:s') }}
                             </div>
                         </div>
                     </div>

@@ -30,9 +30,9 @@
                                         $journalEntry->accounting_period_id ?? ''
                                     ) == $period->id)>
                                     {{ $period->name }}
-                                    ({{ $period->start_date->format('d M Y') }}
+                                    ({{ dateFormat($period->start_date, 'd M Y') }}
                                     -
-                                    {{ $period->end_date->format('d M Y') }})
+                                    {{ dateFormat($period->end_date, 'd M Y') }})
                                 </option>
                             @endforeach
                         </select>
@@ -50,7 +50,7 @@
                         <input type="date"
                                name="transaction_date"
                                class="form-control"
-                               value="{{ old('transaction_date', isset($journalEntry) ? $journalEntry->transaction_date->format('Y-m-d') : date('Y-m-d')) }}"
+                               value="{{ old('transaction_date', isset($journalEntry) ? dateFormat($journalEntry->transaction_date, 'Y-m-d') : date('Y-m-d')) }}"
                                required>
                     </div>
 
@@ -62,7 +62,7 @@
                         <input type="date"
                                name="posting_date"
                                class="form-control"
-                               value="{{ old('posting_date', isset($journalEntry) ? $journalEntry->posting_date->format('Y-m-d') : date('Y-m-d')) }}"
+                               value="{{ old('posting_date', isset($journalEntry) ? dateFormat($journalEntry->posting_date, 'Y-m-d') : date('Y-m-d')) }}"
                                required>
                     </div>
 

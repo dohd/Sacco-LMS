@@ -120,7 +120,7 @@
                                 </small>
 
                                 <strong>
-                                    {{ $journalEntry->transaction_date->format('d M Y') }}
+                                    {{ dateFormat($journalEntry->transaction_date, 'd M Y') }}
                                 </strong>
                             </div>
 
@@ -130,7 +130,7 @@
                                 </small>
 
                                 <strong>
-                                    {{ $journalEntry->posting_date->format('d M Y') }}
+                                    {{ dateFormat($journalEntry->posting_date, 'd M Y') }}
                                 </strong>
                             </div>
 
@@ -389,7 +389,7 @@
                             </span>
 
                             <span>
-                                {{ optional($journalEntry->created_at)->format('d M Y H:i') }}
+                                {{ dateFormat($journalEntry->created_at, 'd M Y H:i') }}
                             </span>
                         </div>
 
@@ -409,7 +409,7 @@
                             </span>
 
                             <span>
-                                {{ optional($journalEntry->posted_at)->format('d M Y H:i') ?? '—' }}
+                                {{ $journalEntry->posted_at ? dateFormat($journalEntry->posted_at, 'd M Y H:i') : '—' }}
                             </span>
                         </div>
 

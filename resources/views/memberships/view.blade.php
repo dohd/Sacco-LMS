@@ -47,7 +47,7 @@
         @if(auth()->user()->hasRoleCode('member') && $application->member && $application->member->kyc_submitted_at && $application->member->kyc_status !== 'complete')
             <div class="alert alert-warning shadow-sm" role="status">
                 <h5 class="alert-heading">KYC verification in progress</h5>
-                <p class="mb-1">Your membership details were submitted on {{ $application->member->kyc_submitted_at->format('d M Y') }}.</p>
+                <p class="mb-1">Your membership details were submitted on {{ dateFormat($application->member->kyc_submitted_at, 'd M Y') }}.</p>
                 <p class="mb-0">An administrator must verify your details before member services become available.</p>
                 <a href="{{ route('member.kyc.show') }}" class="btn btn-sm btn-outline-dark mt-3">Edit my details</a>
             </div>
@@ -83,7 +83,7 @@
 
                             <div class="col-md-4 mb-3">
                                 <small class="text-muted d-block">Date of Birth</small>
-                                <strong>{{ optional($application->date_of_birth)->format('d M Y') ?? $application->date_of_birth }}</strong>
+                                <strong>{{ $application->date_of_birth ? dateFormat($application->date_of_birth, 'd M Y') : $application->date_of_birth }}</strong>
                             </div>
 
                             <div class="col-md-4 mb-3">
@@ -249,8 +249,9 @@
                             <div class="col-md-6 mb-3">
                                 <small class="text-muted d-block">Contribution Start Date</small>
                                 <strong>
-                                    {{ optional($application->contribution_start_date)->format('d M Y')
-                                        ?? $application->contribution_start_date }}
+                                    {{ $application->contribution_start_date
+                                        ? dateFormat($application->contribution_start_date, 'd M Y')
+                                        : $application->contribution_start_date }}
                                 </strong>
                             </div>
                         </div>
@@ -335,14 +336,14 @@
                                 <small class="text-muted d-block">Application Date</small>
                                 <strong>
                                     {{ $application->application_date
-                                        ? \Carbon\Carbon::parse($application->application_date)->format('d M Y')
+                                        ? dateFormat($application->application_date, 'd M Y')
                                         : '-' }}
                                 </strong>
                             </div>
 
                             <div class="col-md-4 mb-3">
                                 <small class="text-muted d-block">Submitted / Created</small>
-                                <strong>{{ $application->created_at->format('d M Y H:i') }}</strong>
+                                <strong>{{ dateFormat($application->created_at, 'd M Y H:i') }}</strong>
                             </div>
                         </div>
                     </div>
@@ -378,7 +379,7 @@
                             <small class="text-muted d-block">Reviewed At</small>
                             <strong>
                                 {{ $application->reviewed_at
-                                    ? \Carbon\Carbon::parse($application->reviewed_at)->format('d M Y H:i')
+                                    ? dateFormat($application->reviewed_at, 'd M Y H:i')
                                     : '-' }}
                             </strong>
                         </div>
@@ -392,7 +393,7 @@
                             <small class="text-muted d-block">Approved At</small>
                             <strong>
                                 {{ $application->approved_at
-                                    ? \Carbon\Carbon::parse($application->approved_at)->format('d M Y H:i')
+                                    ? dateFormat($application->approved_at, 'd M Y H:i')
                                     : '-' }}
                             </strong>
                         </div>
@@ -406,7 +407,7 @@
                             <small class="text-muted d-block">Rejected At</small>
                             <strong>
                                 {{ $application->rejected_at
-                                    ? \Carbon\Carbon::parse($application->rejected_at)->format('d M Y H:i')
+                                    ? dateFormat($application->rejected_at, 'd M Y H:i')
                                     : '-' }}
                             </strong>
                         </div>
@@ -449,7 +450,7 @@
                                     {{ ucfirst($application->member->kyc_status ?: 'pending') }}
                                 </span>
                                 @if($application->member->kyc_submitted_at)
-                                    <p class="small text-muted mt-2 mb-0">Submitted {{ $application->member->kyc_submitted_at->format('d M Y H:i') }}</p>
+                                    <p class="small text-muted mt-2 mb-0">Submitted {{ dateFormat($application->member->kyc_submitted_at, 'd M Y H:i') }}</p>
                                 @endif
                             </div>
                         </div>
@@ -469,7 +470,7 @@
                             <div class="alert {{ $application->member->kyc_status === 'complete' ? 'alert-success' : 'alert-warning' }} mb-1">
                                 KYC status: <strong>{{ ucfirst($application->member->kyc_status ?? 'pending') }}</strong>
                                 @if($application->member->kyc_submitted_at)
-                                    <br><small>Submitted {{ $application->member->kyc_submitted_at->format('d M Y H:i') }}</small>
+                                    <br><small>Submitted {{ dateFormat($application->member->kyc_submitted_at, 'd M Y H:i') }}</small>
                                 @endif
                             </div>
                         @endif

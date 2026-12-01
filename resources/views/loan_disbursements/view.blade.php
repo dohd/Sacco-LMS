@@ -550,7 +550,7 @@
 
                                     <div class="fw-semibold">
                                         {{ $loanDisbursement->reversed_at
-                                            ? $loanDisbursement->reversed_at->format('d M Y H:i')
+                                            ? dateFormat($loanDisbursement->reversed_at, 'd M Y H:i')
                                             : '—' }}
                                     </div>
                                 </div>
@@ -730,7 +730,7 @@
                             </div>
 
                             <div class="fw-semibold">
-                                {{ optional($loanDisbursement->created_at)->format('d M Y H:i') }}
+                                {{ dateFormat($loanDisbursement->created_at, 'd M Y H:i') }}
                             </div>
                         </div>
 
@@ -740,7 +740,7 @@
                             </div>
 
                             <div class="fw-semibold">
-                                {{ optional($loanDisbursement->updated_at)->format('d M Y H:i') }}
+                                {{ dateFormat($loanDisbursement->updated_at, 'd M Y H:i') }}
                             </div>
                         </div>
 

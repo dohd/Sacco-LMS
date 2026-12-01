@@ -290,7 +290,7 @@
                                 Created
                             </span>
                             <span>
-                                {{ optional($chartOfAccount->created_at)->format('d M Y H:i') }}
+                                {{ dateFormat($chartOfAccount->created_at, 'd M Y H:i') }}
                             </span>
                         </div>
                         <div class="d-flex justify-content-between py-2">
@@ -298,7 +298,7 @@
                                 Last Updated
                             </span>
                             <span>
-                                {{ optional($chartOfAccount->updated_at)->format('d M Y H:i') }}
+                                {{ dateFormat($chartOfAccount->updated_at, 'd M Y H:i') }}
                             </span>
                         </div>
                     </div>

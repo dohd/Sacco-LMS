@@ -131,7 +131,7 @@
                             <div class="col-md-6">
                                 <label class="text-muted small d-block">Opened Date</label>
                                 <div class="fw-semibold">
-                                    {{ optional($shareAccount->opened_date)->format('d M Y') ?? $shareAccount->opened_date }}
+                                    {{ $shareAccount->opened_date ? dateFormat($shareAccount->opened_date, 'd M Y') : $shareAccount->opened_date }}
                                 </div>
                             </div>
                         </div>
@@ -200,7 +200,7 @@
                             <div class="col-md-4">
                                 <label class="text-muted small d-block">Opened</label>
                                 <div class="fw-semibold">
-                                    {{ optional($shareAccount->opened_date)->format('d M Y') ?? $shareAccount->opened_date }}
+                                    {{ $shareAccount->opened_date ? dateFormat($shareAccount->opened_date, 'd M Y') : $shareAccount->opened_date }}
                                 </div>
                             </div>
                             <div class="col-md-4">
@@ -212,7 +212,7 @@
                             <div class="col-md-4">
                                 <label class="text-muted small d-block">Created</label>
                                 <div class="fw-semibold">
-                                    {{ optional($shareAccount->created_at)->format('d M Y H:i') }}
+                                    {{ dateFormat($shareAccount->created_at, 'd M Y H:i') }}
                                 </div>
                             </div>
                         </div>

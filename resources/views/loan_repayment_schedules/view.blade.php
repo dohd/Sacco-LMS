@@ -160,7 +160,7 @@
                                 </label>
 
                                 <div class="fw-semibold">
-                                    {{ \Carbon\Carbon::parse($schedule->due_date)->format('d M Y') }}
+                                    {{ dateFormat($schedule->due_date, 'd M Y') }}
                                 </div>
 
                             </div>
@@ -593,7 +593,7 @@
 
                                 This installment was fully paid on
                                 <strong>
-                                    {{ \Carbon\Carbon::parse($schedule->fully_paid_date)->format('d M Y') }}
+                                    {{ dateFormat($schedule->fully_paid_date, 'd M Y') }}
                                 </strong>.
 
                             </div>
@@ -705,11 +705,11 @@
                         </div>
 
                         <div class="display-6 fw-bold mt-2">
-                            {{ \Carbon\Carbon::parse($schedule->due_date)->format('d') }}
+                            {{ dateFormat($schedule->due_date, 'd') }}
                         </div>
 
                         <div class="fw-semibold">
-                            {{ \Carbon\Carbon::parse($schedule->due_date)->format('M Y') }}
+                            {{ dateFormat($schedule->due_date, 'M Y') }}
                         </div>
 
                         @if($status === 'overdue')
@@ -758,7 +758,7 @@
                             </div>
 
                             <div class="fw-semibold">
-                                {{ optional($schedule->created_at)->format('d M Y H:i') }}
+                                {{ dateFormat($schedule->created_at, 'd M Y H:i') }}
                             </div>
 
                         </div>
@@ -771,7 +771,7 @@
                             </div>
 
                             <div class="fw-semibold">
-                                {{ optional($schedule->updated_at)->format('d M Y H:i') }}
+                                {{ dateFormat($schedule->updated_at, 'd M Y H:i') }}
                             </div>
 
                         </div>

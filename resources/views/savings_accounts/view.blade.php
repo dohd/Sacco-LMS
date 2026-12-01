@@ -77,7 +77,7 @@
                     </div>
                     <div class="col-md-4 text-md-end mt-2 mt-md-0">
                         <small class="text-muted">
-                            Opened {{ \Carbon\Carbon::parse($savingsAccount->opened_date)->format('d M Y') }}
+                            Opened {{ dateFormat($savingsAccount->opened_date, 'd M Y') }}
                         </small>
                     </div>
                 </div>
@@ -279,7 +279,7 @@
                                 Opened Date
                             </div>
                             <div class="col-sm-7">
-                                {{ \Carbon\Carbon::parse($savingsAccount->opened_date)->format('d M Y') }}
+                                {{ dateFormat($savingsAccount->opened_date, 'd M Y') }}
                             </div>
                         </div>
                         <div class="row mb-2">
@@ -296,7 +296,7 @@
                             </div>
                             <div class="col-sm-7">
                                 @if($savingsAccount->last_transaction_date)
-                                    {{ \Carbon\Carbon::parse($savingsAccount->last_transaction_date)->format('d M Y') }}
+                                    {{ dateFormat($savingsAccount->last_transaction_date, 'd M Y') }}
                                 @else
                                     <span class="text-muted">No transactions</span>
                                 @endif
@@ -307,7 +307,7 @@
                                 Created
                             </div>
                             <div class="col-sm-7">
-                                {{ $savingsAccount->created_at->format('d M Y H:i') }}
+                                {{ dateFormat($savingsAccount->created_at, 'd M Y H:i') }}
                             </div>
                         </div>
                     </div>
@@ -329,7 +329,7 @@
                                     Closed Date
                                 </div>
                                 <div class="col-sm-7">
-                                    {{ $savingsAccount->closed_date ? \Carbon\Carbon::parse($savingsAccount->closed_date)->format('d M Y') : '—' }}
+                                    {{ $savingsAccount->closed_date ? dateFormat($savingsAccount->closed_date, 'd M Y') : '—' }}
                                 </div>
                             </div>
                             <div class="row mb-2">
@@ -362,11 +362,11 @@
                         <div class="col-md-3"><div class="text-muted small">Term</div><strong>{{ $savingsAccount->fixed_deposit_term_months }} months</strong></div>
                         <div class="col-md-3"><div class="text-muted small">Locked Principal</div><strong>KES {{ number_format($savingsAccount->fixed_deposit_locked_principal, 2) }}</strong></div>
                         <div class="col-md-3"><div class="text-muted small">Contract Rate</div><strong>{{ number_format($savingsAccount->fixed_deposit_interest_rate, 2) }}%</strong></div>
-                        <div class="col-md-3"><div class="text-muted small">Maturity Date</div><strong>{{ \Carbon\Carbon::parse($savingsAccount->fixed_deposit_maturity_date)->format('d M Y') }}</strong></div>
+                        <div class="col-md-3"><div class="text-muted small">Maturity Date</div><strong>{{ dateFormat($savingsAccount->fixed_deposit_maturity_date, 'd M Y') }}</strong></div>
                         <div class="col-md-3"><div class="text-muted small">Calculation</div><strong>{{ ucfirst($savingsAccount->fixed_deposit_calculation_method) }}</strong></div>
                         <div class="col-md-3"><div class="text-muted small">Rollover</div><strong>{{ $savingsAccount->fixed_deposit_auto_rollover ? ucwords(str_replace('_', ' ', $savingsAccount->fixed_deposit_rollover_option)) : 'No' }}</strong></div>
                         @if($savingsAccount->fixed_deposit_matured_at)
-                            <div class="col-md-3"><div class="text-muted small">Matured</div><strong>{{ \Carbon\Carbon::parse($savingsAccount->fixed_deposit_matured_at)->format('d M Y') }}</strong></div>
+                            <div class="col-md-3"><div class="text-muted small">Matured</div><strong>{{ dateFormat($savingsAccount->fixed_deposit_matured_at, 'd M Y') }}</strong></div>
                         @endif
                     </div>
                     @if($savingsAccount->fixedDepositMaturities->isNotEmpty())
@@ -376,13 +376,13 @@
                                 <tbody>
                                     @foreach($savingsAccount->fixedDepositMaturities as $cycle)
                                         <tr>
-                                            <td>{{ optional($cycle->maturity_date)->format('d M Y') }}</td>
+                                            <td>{{ $cycle->maturity_date ? dateFormat($cycle->maturity_date, 'd M Y') : '' }}</td>
                                             <td class="text-end">{{ number_format($cycle->principal_amount, 2) }}</td>
                                             <td class="text-end">{{ number_format($cycle->interest_amount, 2) }}</td>
                                             <td>{{ $cycle->rollover_option ? ucwords(str_replace('_', ' ', $cycle->rollover_option)) : 'No' }}</td>
                                             <td class="text-end">{{ number_format($cycle->rolled_over_amount, 2) }}</td>
                                             <td class="text-end">{{ number_format($cycle->available_balance, 2) }}</td>
-                                            <td>{{ optional($cycle->next_maturity_date)->format('d M Y') ?: '—' }}</td>
+                                            <td>{{ $cycle->next_maturity_date ? dateFormat($cycle->next_maturity_date, 'd M Y') : '—' }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -424,7 +424,7 @@
                                 @foreach($savingsAccount->transactions->sortByDesc('transaction_date')->take(10) as $transaction)
                                     <tr>
                                         <td>
-                                            {{ \Carbon\Carbon::parse($transaction->transaction_date)->format('d M Y') }}
+                                            {{ dateFormat($transaction->transaction_date, 'd M Y') }}
                                         </td>
                                         <td>
                                             <strong>

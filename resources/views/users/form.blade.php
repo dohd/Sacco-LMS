@@ -251,7 +251,7 @@
                     </div>
                     <div>
                         @if($user->last_login_at)
-                            {{ $user->last_login_at->format('d M Y H:i') }}
+                            {{ dateFormat($user->last_login_at, 'd M Y H:i') }}
                         @else
                             Never logged in
                         @endif

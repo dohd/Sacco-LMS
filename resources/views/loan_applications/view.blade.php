@@ -116,7 +116,7 @@
                                 Required Date
                             </small>
                             <strong>
-                                {{ $application->required_date ? \Carbon\Carbon::parse($application->required_date)->format('d M Y') : '-' }}
+                                {{ $application->required_date ? dateFormat($application->required_date, 'd M Y') : '-' }}
                             </strong>
                         </div>
                         <div class="col-md-4 mb-3">
@@ -381,7 +381,7 @@
                                                 @endphp
                                                 <span class="badge bg-{{ $guarantorClass }}">{{ ucfirst($guarantor->status) }}</span>
                                                 @if($guarantor->consented_at)
-                                                    <small class="d-block text-muted">{{ $guarantor->consented_at->format('d M Y') }}</small>
+                                                    <small class="d-block text-muted">{{ dateFormat($guarantor->consented_at, 'd M Y') }}</small>
                                                 @endif
                                                 @if($guarantor->consent_note)
                                                     <small class="d-block text-muted">{{ $guarantor->consent_note }}</small>
@@ -553,7 +553,7 @@
                                             Verified At
                                         </small>
                                         <strong>
-                                            {{ \Carbon\Carbon::parse($security->verified_at)->format('d M Y H:i') }}
+                                            {{ dateFormat($security->verified_at, 'd M Y H:i') }}
                                         </strong>
                                     </div>
                                 @endif
@@ -563,7 +563,7 @@
                                             Pledged Date
                                         </small>
                                         <strong>
-                                            {{ \Carbon\Carbon::parse($security->pledged_date)->format('d M Y') }}
+                                            {{ dateFormat($security->pledged_date, 'd M Y') }}
                                         </strong>
                                     </div>
                                 @endif
@@ -573,7 +573,7 @@
                                             Released Date
                                         </small>
                                         <strong>
-                                            {{ \Carbon\Carbon::parse($security->released_date)->format('d M Y') }}
+                                            {{ dateFormat($security->released_date, 'd M Y') }}
                                         </strong>
                                     </div>
                                 @endif
@@ -701,7 +701,7 @@
                                         Signed Date
                                     </small>
                                     <strong>
-                                        {{ $witness->signed_at ? \Carbon\Carbon::parse($witness->signed_at)->format('d M Y') : '-' }}
+                                        {{ $witness->signed_at ? dateFormat($witness->signed_at, 'd M Y') : '-' }}
                                     </strong>
                                 </div>
                                 <div class="col-md-3 mb-3">
@@ -743,7 +743,7 @@
                                 Declaration Date
                             </small>
                             <strong>
-                                {{ $application->declaration_date ? \Carbon\Carbon::parse($application->declaration_date)->format('d M Y') : '-' }}
+                                {{ $application->declaration_date ? dateFormat($application->declaration_date, 'd M Y') : '-' }}
                             </strong>
                         </div>
                         <div class="col-md-4 mb-3">
@@ -939,7 +939,7 @@
                                 Drafted
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->drafted_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->drafted_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->draftedBy)
                                 <div class="small">
@@ -954,7 +954,7 @@
                                 Submitted
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->submitted_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->submitted_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->submittedBy)
                                 <div class="small">
@@ -969,7 +969,7 @@
                                 Reviewed
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->reviewed_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->reviewed_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->reviewedBy)
                                 <div class="small">
@@ -984,7 +984,7 @@
                                 Approved
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->approved_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->approved_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->approvedBy)
                                 <div class="small">
@@ -999,7 +999,7 @@
                                 Deferred
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->deferred_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->deferred_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->deferredBy)
                                 <div class="small">
@@ -1014,7 +1014,7 @@
                                 Rejected
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->rejected_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->rejected_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->rejectedBy)
                                 <div class="small">
@@ -1029,7 +1029,7 @@
                                 Closed
                             </small>
                             <strong>
-                                {{ \Carbon\Carbon::parse($application->closed_at)->format('d M Y H:i') }}
+                                {{ dateFormat($application->closed_at, 'd M Y H:i') }}
                             </strong>
                             @if($application->closedBy)
                                 <div class="small">

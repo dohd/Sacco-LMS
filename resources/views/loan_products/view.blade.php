@@ -26,7 +26,7 @@
 
                 @if($loanProduct->effective_from)
                     <div class="small text-muted mt-2">
-                        Effective from {{ \Carbon\Carbon::parse($loanProduct->effective_from)->format('d M Y') }}
+                        Effective from {{ dateFormat($loanProduct->effective_from, 'd M Y') }}
                     </div>
                 @endif
             </div>
@@ -359,7 +359,7 @@
                         <small class="text-muted d-block">Effective From</small>
                         <strong>
                             {{ $loanProduct->effective_from
-                                ? \Carbon\Carbon::parse($loanProduct->effective_from)->format('d M Y')
+                                ? dateFormat($loanProduct->effective_from, 'd M Y')
                                 : '-' }}
                         </strong>
                     </div>
@@ -368,7 +368,7 @@
                         <small class="text-muted d-block">Effective To</small>
                         <strong>
                             {{ $loanProduct->effective_to
-                                ? \Carbon\Carbon::parse($loanProduct->effective_to)->format('d M Y')
+                                ? dateFormat($loanProduct->effective_to, 'd M Y')
                                 : 'No Expiry' }}
                         </strong>
                     </div>

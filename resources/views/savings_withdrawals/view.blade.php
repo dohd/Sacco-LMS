@@ -114,7 +114,7 @@
                                     Requested Date
                                 </div>
                                 <div class="fw-semibold">
-                                    {{ optional($withdrawal->requested_date)->format('d M Y') ?? $withdrawal->requested_date }}
+                                    {{ $withdrawal->requested_date ? dateFormat($withdrawal->requested_date, 'd M Y') : $withdrawal->requested_date }}
                                 </div>
                             </div>
                             <div class="col-md-4">
@@ -307,7 +307,7 @@
                                         Paid At
                                     </div>
                                     <div class="fw-semibold">
-                                        {{ \Carbon\Carbon::parse($withdrawal->paid_at)->format('d M Y H:i') }}
+                                        {{ dateFormat($withdrawal->paid_at, 'd M Y H:i') }}
                                     </div>
                                 </div>
                             @endif
@@ -422,7 +422,7 @@
                                             Approved At
                                         </div>
                                         <div>
-                                            {{ \Carbon\Carbon::parse($withdrawal->approved_at)->format('d M Y H:i') }}
+                                            {{ dateFormat($withdrawal->approved_at, 'd M Y H:i') }}
                                         </div>
                                     </div>
                                 @endif
@@ -492,7 +492,7 @@
                                 Requested
                             </span>
                             <strong>
-                                {{ \Carbon\Carbon::parse($withdrawal->requested_date)->format('d M Y') }}
+                                {{ dateFormat($withdrawal->requested_date, 'd M Y') }}
                             </strong>
                         </div>
                     </div>
@@ -516,7 +516,7 @@
                                 </span>
                             </div>
                             <small class="text-muted">
-                                {{ \Carbon\Carbon::parse($withdrawal->requested_date)->format('d M Y') }}
+                                {{ dateFormat($withdrawal->requested_date, 'd M Y') }}
                             </small>
                         </div>
                         <div class="mb-3">
@@ -534,7 +534,7 @@
                             </div>
                             @if($withdrawal->approved_at)
                                 <small class="text-muted">
-                                    {{ \Carbon\Carbon::parse($withdrawal->approved_at)->format('d M Y H:i') }}
+                                    {{ dateFormat($withdrawal->approved_at, 'd M Y H:i') }}
                                 </small>
                             @else
                                 <small class="text-muted">
@@ -557,7 +557,7 @@
                             </div>
                             @if($withdrawal->paid_at)
                                 <small class="text-muted">
-                                    {{ \Carbon\Carbon::parse($withdrawal->paid_at)->format('d M Y H:i') }}
+                                    {{ dateFormat($withdrawal->paid_at, 'd M Y H:i') }}
                                 </small>
                             @else
                                 <small class="text-muted">
@@ -590,7 +590,7 @@
                                 Created
                             </div>
                             <div>
-                                {{ $withdrawal->created_at->format('d M Y H:i') }}
+                                {{ dateFormat($withdrawal->created_at, 'd M Y H:i') }}
                             </div>
                         </div>
                         <div>
@@ -598,7 +598,7 @@
                                 Last Updated
                             </div>
                             <div>
-                                {{ $withdrawal->updated_at->format('d M Y H:i') }}
+                                {{ dateFormat($withdrawal->updated_at, 'd M Y H:i') }}
                             </div>
                         </div>
                     </div>

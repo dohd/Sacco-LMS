@@ -307,13 +307,13 @@
                             <div class="col-sm-6">
                                 <div class="text-muted small">Created</div>
                                 <div class="fw-semibold">
-                                    {{ optional($savingsProduct->created_at)->format('d M Y H:i') }}
+                                    {{ dateFormat($savingsProduct->created_at, 'd M Y H:i') }}
                                 </div>
                             </div>
                             <div class="col-sm-6">
                                 <div class="text-muted small">Last Updated</div>
                                 <div class="fw-semibold">
-                                    {{ optional($savingsProduct->updated_at)->format('d M Y H:i') }}
+                                    {{ dateFormat($savingsProduct->updated_at, 'd M Y H:i') }}
                                 </div>
                             </div>
                         </div>

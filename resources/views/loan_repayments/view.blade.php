@@ -44,7 +44,7 @@
                         </h5>
                         <div class="text-muted">
                             Payment received on
-                            {{ \Carbon\Carbon::parse($loanRepayment->payment_date)->format('d M Y') }}
+                            {{ dateFormat($loanRepayment->payment_date, 'd M Y') }}
                         </div>
                     </div>
                     <div class="col-md-4 text-md-end">
@@ -184,7 +184,7 @@
                             Payment Date
                         </label>
                         <div>
-                            {{ \Carbon\Carbon::parse($loanRepayment->payment_date)->format('d M Y') }}
+                            {{ dateFormat($loanRepayment->payment_date, 'd M Y') }}
                         </div>
                     </div>
                     <div class="col-md-4 mb-3">
@@ -193,7 +193,7 @@
                         </label>
                         <div>
                             {{ $loanRepayment->value_date
-                                ? \Carbon\Carbon::parse($loanRepayment->value_date)->format('d M Y')
+                                ? dateFormat($loanRepayment->value_date, 'd M Y')
                                 : '—' }}
                         </div>
                     </div>
@@ -268,7 +268,7 @@
                                 </td>
                                 <td>
                                     {{ optional($allocation->schedule)->due_date
-                                        ? \Carbon\Carbon::parse($allocation->schedule->due_date)->format('d M Y')
+                                        ? dateFormat($allocation->schedule->due_date, 'd M Y')
                                         : '—' }}
                                 </td>
                                 <td class="text-end">
@@ -428,7 +428,7 @@
                             </div>
                             <div>
                                 {{ $loanRepayment->reversed_at
-                                    ? \Carbon\Carbon::parse($loanRepayment->reversed_at)->format('d M Y H:i')
+                                    ? dateFormat($loanRepayment->reversed_at, 'd M Y H:i')
                                     : '—' }}
                             </div>
                         </div>

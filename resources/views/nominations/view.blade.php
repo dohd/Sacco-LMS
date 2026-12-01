@@ -42,7 +42,7 @@
                 @endif
 
                 <div class="small text-muted mt-2">
-                    Created {{ optional($nomination->created_at)->format('d M Y H:i') }}
+                    Created {{ dateFormat($nomination->created_at, 'd M Y H:i') }}
                 </div>
             </div>
         </div>
@@ -85,7 +85,7 @@
                             <small class="text-muted d-block">Declaration Date</small>
                             <strong>
                                 {{ $nomination->declaration_date
-                                    ? \Carbon\Carbon::parse($nomination->declaration_date)->format('d M Y')
+                                    ? dateFormat($nomination->declaration_date, 'd M Y')
                                     : '-' }}
                             </strong>
                         </div>
@@ -171,7 +171,7 @@
 
                                             <td>
                                                 {{ $nominee->date_of_birth
-                                                    ? \Carbon\Carbon::parse($nominee->date_of_birth)->format('d M Y')
+                                                    ? dateFormat($nominee->date_of_birth, 'd M Y')
                                                     : '-' }}
                                             </td>
 
@@ -298,7 +298,7 @@
                             <small class="text-muted d-block">Declaration Date</small>
                             <strong>
                                 {{ $nomination->declaration_date
-                                    ? \Carbon\Carbon::parse($nomination->declaration_date)->format('d M Y')
+                                    ? dateFormat($nomination->declaration_date, 'd M Y')
                                     : '-' }}
                             </strong>
                         </div>
@@ -381,7 +381,7 @@
 
                         <div class="small text-muted">
                             {{ $nomination->submitted_at
-                                ? \Carbon\Carbon::parse($nomination->submitted_at)->format('d M Y H:i')
+                                ? dateFormat($nomination->submitted_at, 'd M Y H:i')
                                 : '-' }}
                         </div>
                     </div>
@@ -392,7 +392,7 @@
 
                         <div class="small text-muted">
                             {{ $nomination->approved_at
-                                ? \Carbon\Carbon::parse($nomination->approved_at)->format('d M Y H:i')
+                                ? dateFormat($nomination->approved_at, 'd M Y H:i')
                                 : '-' }}
                         </div>
                     </div>
@@ -403,7 +403,7 @@
 
                         <div class="small text-muted">
                             {{ $nomination->rejected_at
-                                ? \Carbon\Carbon::parse($nomination->rejected_at)->format('d M Y H:i')
+                                ? dateFormat($nomination->rejected_at, 'd M Y H:i')
                                 : '-' }}
                         </div>
                     </div>

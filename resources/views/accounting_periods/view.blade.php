@@ -109,7 +109,7 @@
                             Start Date
                         </div>
                         <h5 class="mb-0">
-                            {{ \Carbon\Carbon::parse($accountingPeriod->start_date)->format('d M Y') }}
+                            {{ dateFormat($accountingPeriod->start_date, 'd M Y') }}
                         </h5>
                     </div>
                 </div>
@@ -121,7 +121,7 @@
                             End Date
                         </div>
                         <h5 class="mb-0">
-                            {{ \Carbon\Carbon::parse($accountingPeriod->end_date)->format('d M Y') }}
+                            {{ dateFormat($accountingPeriod->end_date, 'd M Y') }}
                         </h5>
                     </div>
                 </div>
@@ -173,7 +173,7 @@
                             Start Date
                         </div>
                         <div>
-                            {{ \Carbon\Carbon::parse($accountingPeriod->start_date)->format('d F Y') }}
+                            {{ dateFormat($accountingPeriod->start_date, 'd F Y') }}
                         </div>
                     </div>
                     <div class="col-md-6 mb-4">
@@ -181,7 +181,7 @@
                             End Date
                         </div>
                         <div>
-                            {{ \Carbon\Carbon::parse($accountingPeriod->end_date)->format('d F Y') }}
+                            {{ dateFormat($accountingPeriod->end_date, 'd F Y') }}
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -219,8 +219,7 @@
                             </div>
                             <div>
                                 {{ $accountingPeriod->closed_at
-                                    ? \Carbon\Carbon::parse($accountingPeriod->closed_at)
-                                        ->format('d M Y H:i')
+                                    ? dateFormat($accountingPeriod->closed_at, 'd M Y H:i')
                                     : '—' }}
                             </div>
                         </div>
@@ -288,8 +287,7 @@
                             Created
                         </div>
                         <div>
-                            {{ optional($accountingPeriod->created_at)
-                                ->format('d M Y H:i') }}
+                            {{ dateFormat($accountingPeriod->created_at, 'd M Y H:i') }}
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -297,8 +295,7 @@
                             Last Updated
                         </div>
                         <div>
-                            {{ optional($accountingPeriod->updated_at)
-                                ->format('d M Y H:i') }}
+                            {{ dateFormat($accountingPeriod->updated_at, 'd M Y H:i') }}
                         </div>
                     </div>
                     <div class="col-md-4">

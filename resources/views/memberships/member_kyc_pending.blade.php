@@ -8,7 +8,7 @@
             <div class="card-body">
                 <h5>{{ $member->full_name }}</h5>
                 <p>Membership number: <strong>{{ $member->membership_number }}</strong></p>
-                <p>Your membership details were submitted on {{ $member->kyc_submitted_at->format('d M Y') }}. An administrator must verify them before you can use member services.</p>
+                <p>Your membership details were submitted on {{ dateFormat($member->kyc_submitted_at, 'd M Y') }}. An administrator must verify them before you can use member services.</p>
                 <span class="badge bg-warning text-dark">Verification pending</span>
             </div>
         </div>
