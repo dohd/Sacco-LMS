@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountingPeriods\AccountingPeriodsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MemberCredentialSetupController;
+use App\Http\Controllers\Auth\PasswordRecoveryController;
 use App\Http\Controllers\Memberships\MemberKycController;
 use App\Http\Controllers\ChartOfAccounts\ChartOfAccountsController;
 use App\Http\Controllers\ConfigController;
@@ -46,7 +47,18 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Authentication
-Auth::routes();
+Auth::routes(['reset' => false]);
+Route::middleware('guest')->group(function () {
+    Route::get('forgot-password', [PasswordRecoveryController::class, 'showLinkRequestForm'])
+        ->name('password.request');
+    Route::post('forgot-password', [PasswordRecoveryController::class, 'sendResetLinkEmail'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('reset-password/{token}', [PasswordRecoveryController::class, 'showResetForm'])
+        ->name('password.reset');
+    Route::post('reset-password', [PasswordRecoveryController::class, 'reset'])
+        ->name('password.update');
+});
 Route::get('/', [LoginController::class, 'index']);
 Route::get('logout', [LoginController::class, 'logout']);
 Route::middleware('auth')->group(function () {

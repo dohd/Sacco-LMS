@@ -62,8 +62,8 @@ class User extends Authenticatable
     public function getActionButtonsAttribute()
     {
         return $this->getButtonWrapperAttribute(
-            $this->getViewButtonAttribute('users.show', null),
-            $this->getEditButtonAttribute('users.edit', null),
+            $this->getViewButtonAttribute('users.show', 'view-user'),
+            $this->getEditButtonAttribute('users.edit', 'edit-user'),
             null
         );
     }

@@ -29,7 +29,8 @@ class UsersController extends Controller
      */
     public function index()
     {
-        $users = User::whereNotIn('id', [auth()->id(), config('app.super_user_id')])
+        $excludedIds = array_filter([auth()->id(), config('app.super_user_id')]);
+        $users = User::whereNotIn('id', $excludedIds)
             ->latest()
             ->get();
 
