@@ -8,8 +8,8 @@
   <title>
     @yield('title')
   </title>
-  <meta content="Bima Setup" name="description">
-  <meta content="Insurance, Bima" name="keywords">
+  <meta content="Sacco Coperative" name="description">
+  <meta content="Sacco, Finance, Coperative" name="keywords">
   <meta content="Dojotech Solutions" name="author">
 
   <!-- Google Fonts -->

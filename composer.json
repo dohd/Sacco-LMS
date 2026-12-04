@@ -17,6 +17,8 @@
         "maatwebsite/excel": "^3.1",
         "mpdf/mpdf": "^8.1",
         "spatie/laravel-permission": "^5.9",
+        "symfony/http-client": "^5.4",
+        "symfony/mailgun-mailer": "^5.4",
         "vanthao03596/laravel-ulid": "^0.1.0"
     },
     "require-dev": {

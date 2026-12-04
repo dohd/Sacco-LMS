@@ -49,16 +49,12 @@ use Illuminate\Support\Facades\Route;
 // Authentication
 Auth::routes(['reset' => false]);
 Route::middleware('guest')->group(function () {
-    Route::get('forgot-password', [PasswordRecoveryController::class, 'showLinkRequestForm'])
-        ->name('password.request');
-    Route::post('forgot-password', [PasswordRecoveryController::class, 'sendResetLinkEmail'])
-        ->middleware('throttle:6,1')
-        ->name('password.email');
-    Route::get('reset-password/{token}', [PasswordRecoveryController::class, 'showResetForm'])
-        ->name('password.reset');
-    Route::post('reset-password', [PasswordRecoveryController::class, 'reset'])
-        ->name('password.update');
+    Route::get('forgot-password', [PasswordRecoveryController::class, 'showLinkRequestForm'])->name('password.request');
+    Route::post('forgot-password', [PasswordRecoveryController::class, 'sendResetLinkEmail'])->middleware('throttle:6,1')->name('password.email');
+    Route::get('reset-password/{token}', [PasswordRecoveryController::class, 'showResetForm'])->name('password.reset');
+    Route::post('reset-password', [PasswordRecoveryController::class, 'reset'])->name('password.update');
 });
+
 Route::get('/', [LoginController::class, 'index']);
 Route::get('logout', [LoginController::class, 'logout']);
 Route::middleware('auth')->group(function () {
@@ -68,6 +64,7 @@ Route::middleware('auth')->group(function () {
     Route::post('member/kyc', [MemberKycController::class, 'store'])->name('member.kyc.store');
     Route::get('member/kyc-pending', [MemberKycController::class, 'pending'])->name('member.kyc.pending');
 });
+
 Route::group(['middleware' => ['auth', 'member.credentials']], function() {
     Route::get('select-options/{type}', SelectOptionsController::class)->name('select_options');
     // Dashboard

@@ -126,4 +126,17 @@ $(() => {
         $('#'+inputId).val(value).keyup();
     });
 });
+
+/**
+ * Propagating routes from the child frame to the parent
+ * */
+$(document).ready(function () {
+  if (window.parent !== window) {
+    window.parent.postMessage({
+      type: 'ROUTE_CHANGE',
+      path: window.location.pathname + window.location.search
+    }, '*');
+  }
+});
+
 </script>
