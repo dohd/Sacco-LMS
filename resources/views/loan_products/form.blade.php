@@ -640,35 +640,6 @@
                         </div>
                     </div>
                 </div>
-                <hr>
-                <div class="row">
-                    <div class="col-md-12">
-                        <label class="form-label">
-                            Advanced Eligibility Rules (JSON)
-                        </label>
-                        @php
-                            $eligibilityRules = old('eligibility_rules', $loanProduct->eligibility_rules ?? '');
-                            if (is_array($eligibilityRules)) {
-                                $eligibilityRules = json_encode($eligibilityRules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-                            }
-                        @endphp
-                        <textarea name="eligibility_rules"
-                                  rows="10"
-                                  class="form-control font-monospace">{{ $eligibilityRules }}</textarea>
-                        <small class="text-muted">
-                            Example:
-                            {
-                                "minimum_age":18,
-                                "maximum_age_at_maturity":65,
-                                "allowed_employment_types":[
-                                    "permanent",
-                                    "contract"
-                                ],
-                                "requires_salary_checkoff":false
-                            }
-                        </small>
-                    </div>
-                </div>
             </div>
         </div>
         <!-- ============================= -->

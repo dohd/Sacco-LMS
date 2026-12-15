@@ -111,8 +111,6 @@ class LoanProductsController extends Controller
             'allows_refinancing' => ['nullable', 'boolean'],
             'minimum_repaid_percentage_for_top_up' => ['nullable', 'numeric', 'between:0,100'],
 
-            'eligibility_rules' => ['nullable'],
-
             'application_fee' => ['nullable', 'numeric', 'min:0'],
             'processing_fee_percentage' => ['nullable', 'numeric', 'between:0,100'],
             'insurance_fee_percentage' => ['nullable', 'numeric', 'between:0,100'],
@@ -173,23 +171,7 @@ class LoanProductsController extends Controller
                 ]);
             }
 
-            $eligibilityRules = null;
-
-            if (!empty($validated['eligibility_rules'])) {
-                if (is_array($validated['eligibility_rules'])) {
-                    $eligibilityRules = $validated['eligibility_rules'];
-                } else {
-                    $eligibilityRules = json_decode($validated['eligibility_rules'], true);
-
-                    if (json_last_error() !== JSON_ERROR_NONE) {
-                        throw ValidationException::withMessages([
-                            'eligibility_rules' => 'Eligibility rules must contain valid JSON.',
-                        ]);
-                    }
-                }
-            }
-
-            $loanProduct = DB::transaction(function () use ($request, $validated, $eligibilityRules, $requiresGuarantors, $allowsTopUp) {
+            $loanProduct = DB::transaction(function () use ($request, $validated, $requiresGuarantors, $allowsTopUp) {
                 $product = LoanProduct::create([
                     'code' => strtoupper(trim($validated['code'])),
                     'name' => trim($validated['name']),
@@ -230,8 +212,6 @@ class LoanProductsController extends Controller
                     'minimum_repaid_percentage_for_top_up' => $allowsTopUp
                         ? ($validated['minimum_repaid_percentage_for_top_up'] ?? null)
                         : null,
-
-                    'eligibility_rules' => $eligibilityRules,
 
                     'application_fee' => $validated['application_fee'] ?? 0,
                     'processing_fee_percentage' => $validated['processing_fee_percentage'] ?? 0,
@@ -366,8 +346,6 @@ class LoanProductsController extends Controller
             'allows_refinancing' => ['nullable', 'boolean'],
             'minimum_repaid_percentage_for_top_up' => ['nullable', 'numeric', 'between:0,100'],
 
-            'eligibility_rules' => ['nullable'],
-
             'application_fee' => ['nullable', 'numeric', 'min:0'],
             'processing_fee_percentage' => ['nullable', 'numeric', 'between:0,100'],
             'insurance_fee_percentage' => ['nullable', 'numeric', 'between:0,100'],
@@ -428,23 +406,7 @@ class LoanProductsController extends Controller
                 ]);
             }
 
-            $eligibilityRules = null;
-
-            if (!empty($validated['eligibility_rules'])) {
-                if (is_array($validated['eligibility_rules'])) {
-                    $eligibilityRules = $validated['eligibility_rules'];
-                } else {
-                    $eligibilityRules = json_decode($validated['eligibility_rules'], true);
-
-                    if (json_last_error() !== JSON_ERROR_NONE) {
-                        throw ValidationException::withMessages([
-                            'eligibility_rules' => 'Eligibility rules must contain valid JSON.',
-                        ]);
-                    }
-                }
-            }
-
-            DB::transaction(function () use ($request, $validated, $eligibilityRules, $requiresGuarantors, $allowsTopUp, $loanProduct) {
+            DB::transaction(function () use ($request, $validated, $requiresGuarantors, $allowsTopUp, $loanProduct) {
                 $loanProduct->update([
                     'code' => strtoupper(trim($validated['code'])),
                     'name' => trim($validated['name']),
@@ -485,8 +447,6 @@ class LoanProductsController extends Controller
                     'minimum_repaid_percentage_for_top_up' => $allowsTopUp
                         ? ($validated['minimum_repaid_percentage_for_top_up'] ?? null)
                         : null,
-
-                    'eligibility_rules' => $eligibilityRules,
 
                     'application_fee' => $validated['application_fee'] ?? 0,
                     'processing_fee_percentage' => $validated['processing_fee_percentage'] ?? 0,

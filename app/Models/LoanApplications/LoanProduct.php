@@ -18,7 +18,6 @@ class LoanProduct extends Model
         'allows_top_up' => 'boolean',
         'allows_refinancing' => 'boolean',
         'is_active' => 'boolean',
-        'eligibility_rules' => 'array',
         'effective_from' => 'date',
         'effective_to' => 'date',
         'application_fees' => 'decimal:2',

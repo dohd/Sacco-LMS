@@ -123,24 +123,6 @@ $(function () {
 
         }
 
-        let json = $('textarea[name="eligibility_rules"]').val().trim();
-
-        if (json.length > 0) {
-
-            try {
-
-                JSON.parse(json);
-
-            } catch (e) {
-
-                alert('Eligibility Rules contains invalid JSON.');
-
-                return false;
-
-            }
-
-        }
-
         return true;
 
     });

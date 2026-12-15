@@ -281,28 +281,6 @@
                 </div>
             </div>
 
-            <!-- Eligibility JSON -->
-            @if($loanProduct->eligibility_rules)
-                <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Advanced Eligibility Rules</h5>
-
-                        <button type="button"
-                                class="btn btn-sm btn-outline-secondary"
-                                data-bs-toggle="collapse"
-                                data-bs-target="#eligibilityRules">
-                            Show / Hide
-                        </button>
-                    </div>
-
-                    <div class="collapse" id="eligibilityRules">
-                        <div class="card-body">
-                            <pre class="bg-light border rounded p-3 mb-0">{{ json_encode($loanProduct->eligibility_rules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
         </div>
 
         <!-- Sidebar -->
