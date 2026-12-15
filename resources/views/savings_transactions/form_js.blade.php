@@ -62,7 +62,7 @@ $(function () {
         $('#preview_balance').text(expected.toFixed(2));
     }
 
-    $('#savings_account_id').on('change', updateCurrentBalance);
+    bindSelect2ValueChange($('#savings_account_id'), updateCurrentBalance);
     $('#transaction_type').on('change', updateDirection);
     $('#amount').on('input', updatePreview);
 

@@ -46,8 +46,22 @@ function attachSelect2Result($option, result) {
     Object.keys(result).forEach(key => $option.attr('data-' + key.replace(/_/g, '-'), result[key]));
 }
 
+function bindSelect2ValueChange($select, handler) {
+    $select.on('change', handler);
+    $select.on('select2:select', function (event) {
+        const result = event.params.data || {};
+        attachSelect2Result($(this).find('option:selected'), result);
+        handler.call(this, event);
+    });
+    $select.on('select2:clear', handler);
+}
+
 function initializeSelect2($select) {
     if (!$select.length || $select.hasClass('select2-hidden-accessible')) return;
+
+    $select.on('select2:select', function(event) {
+        attachSelect2Result($(this).find('option:selected'), event.params.data || {});
+    });
 
     const ajaxUrl = $select.data('ajax-url');
     const options = {
@@ -83,12 +97,6 @@ function initializeSelect2($select) {
 
 $('.select2, .select2-ajax').each(function() {
     initializeSelect2($(this));
-});
-
-$(document).on('select2:select', '.select2, .select2-ajax', function(event) {
-    const result = event.params.data || {};
-    const option = $(this).find('option:selected');
-    attachSelect2Result(option, result);
 });
 
 $(() => {

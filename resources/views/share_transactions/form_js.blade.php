@@ -92,7 +92,7 @@ $(document).ready(function () {
         $('#newBalance').toggleClass('text-danger', newBalance < 0);
     }
 
-    $('#share_account_id').on('change', updateAccountSnapshot);
+    bindSelect2ValueChange($('#share_account_id'), updateAccountSnapshot);
     $('#transaction_type').on('change', updateDirection);
     $('#direction, #units').on('change input', calculateTransaction);
 

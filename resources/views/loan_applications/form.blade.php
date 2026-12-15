@@ -1186,6 +1186,11 @@ $(function () {
         calculateGuarantorCoverage();
     });
 
+    $(document).on('select2:select', '.guarantor-member', function (event) {
+        attachSelect2Result($(this).find('option:selected'), event.params.data || {});
+        $(this).trigger('change');
+    });
+
     $(document).on('input', '.guarantor-savings', function () {
         const row = $(this).closest('.guarantor-row');
         const available = parseFloat(row.find('.guarantor-available-savings').val()) || 0;
@@ -1206,9 +1211,14 @@ $(function () {
         }
     });
 
+    $(document).on('select2:select', '.witness-member', function (event) {
+        attachSelect2Result($(this).find('option:selected'), event.params.data || {});
+        $(this).trigger('change');
+    });
+
     $(document).on('input', '.security-value', calculateSecurity);
 
-    $('#member_id').on('change', loadMemberFinancials);
+    bindSelect2ValueChange($('#member_id'), loadMemberFinancials);
 
     $('#loan_product_id').on('change', showProductRules);
 

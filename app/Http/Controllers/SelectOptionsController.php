@@ -69,9 +69,10 @@ class SelectOptionsController extends Controller
                 $results = $rows->map(function ($member) use ($savingsByMember, $outstandingByMember, $monthlyByApplication, $canViewLoanDetails) {
                     $result = [
                         'id' => $member->id,
-                        'text' => trim(($member->membership_number ?: $member->id) . ' - ' . $member->full_name),
+                        'text' => trim((collect([$member->membership_number, $member->import_membership_number])
+                            ->filter()->unique()->implode(' / ') ?: $member->id) . ' - ' . $member->full_name),
                         'name' => $member->full_name,
-                        'number' => $member->membership_number,
+                        'number' => $member->membership_number ?: $member->import_membership_number,
                     ];
                     if ($canViewLoanDetails) {
                         $result += [
@@ -144,23 +145,39 @@ class SelectOptionsController extends Controller
                 }
                 if ($request->boolean('active')) $query->where('status', 'active');
                 if ($id) $query->whereKey($id);
-                elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")));
-                $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(fn ($a) => [
-                    'id' => $a->id, 'text' => $a->account_number . ' - ' . optional($a->member)->full_name,
-                    'balance' => $a->available_balance ?? $a->ledger_balance ?? 0, 'product' => optional($a->savingsProduct)->name,
-                ]);
+                elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")->orWhere('import_membership_number', 'like', "{$term}%")));
+                $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(function ($a) {
+                    $memberNumbers = collect([optional($a->member)->membership_number, optional($a->member)->import_membership_number])->filter()->unique();
+                    $memberLabel = optional($a->member)->full_name . ($memberNumbers->isNotEmpty() ? ' (' . $memberNumbers->implode(' / ') . ')' : '');
+
+                    return [
+                        'id' => $a->id,
+                        'text' => $a->account_number . ' - ' . $memberLabel,
+                        'balance' => $a->available_balance ?? $a->ledger_balance ?? 0,
+                        'product' => optional($a->savingsProduct)->name,
+                    ];
+                });
                 break;
 
             case 'share-accounts':
                 $query = ShareAccount::with(['member', 'shareProduct']);
                 if ($id) $query->whereKey($id);
-                elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")));
-                $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(fn ($a) => [
-                    'id' => $a->id, 'text' => $a->account_number . ' - ' . optional($a->member)->full_name,
-                    'member' => optional($a->member)->full_name, 'account_number' => $a->account_number,
-                    'unit_value' => optional($a->shareProduct)->unit_value, 'running_units' => $a->total_units,
-                    'running_balance' => $a->share_balance, 'status' => $a->status,
-                ]);
+                elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")->orWhere('import_membership_number', 'like', "{$term}%")));
+                $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(function ($a) {
+                    $memberNumbers = collect([optional($a->member)->membership_number, optional($a->member)->import_membership_number])->filter()->unique();
+                    $memberLabel = optional($a->member)->full_name . ($memberNumbers->isNotEmpty() ? ' (' . $memberNumbers->implode(' / ') . ')' : '');
+
+                    return [
+                        'id' => $a->id,
+                        'text' => $a->account_number . ' - ' . $memberLabel,
+                        'member' => optional($a->member)->full_name,
+                        'account_number' => $a->account_number,
+                        'unit_value' => optional($a->shareProduct)->unit_value,
+                        'running_units' => $a->total_units,
+                        'running_balance' => $a->share_balance,
+                        'status' => $a->status,
+                    ];
+                });
                 break;
 
             case 'accounts':

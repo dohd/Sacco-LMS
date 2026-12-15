@@ -94,7 +94,7 @@ $(document).ready(function () {
     /*
      * Account selection.
      */
-    $('#savings_account_id').on('change', function () {
+    bindSelect2ValueChange($('#savings_account_id'), function () {
         updateAccountInformation();
     });
 
