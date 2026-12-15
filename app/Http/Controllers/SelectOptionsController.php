@@ -106,15 +106,33 @@ class SelectOptionsController extends Controller
                 break;
 
             case 'loans':
-                $query = Loan::with('member')->whereIn('status', ['active', 'in_arrears', 'restructured']);
+                $query = Loan::with('member')
+                    ->withSum('repaymentSchedules as schedule_balance', 'outstanding_amount')
+                    ->whereIn('status', ['active', 'in_arrears', 'restructured']);
                 if (auth()->user()->hasRoleCode('member')) $query->where('member_id', auth()->user()->member->id);
                 if ($id) $query->whereKey($id);
-                elseif ($term !== '') $query->where(fn ($q) => $q->where('loan_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")));
-                $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(fn ($loan) => [
-                    'id' => $loan->id, 'text' => $loan->loan_number . ' - ' . optional($loan->member)->full_name,
-                    'member_id' => $loan->member_id, 'member_name' => optional($loan->member)->full_name,
-                    'balance' => $loan->total_outstanding_balance,
-                ]);
+                elseif ($term !== '') $query->where(fn ($q) => $q->where('loan_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "%{$term}%")->orWhere('import_membership_number', 'like', "%{$term}%")));
+                $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(function ($loan) {
+                    $member = $loan->member;
+                    $memberLabel = optional($member)->full_name;
+                    $membershipNumbers = collect([
+                        optional($member)->membership_number,
+                        optional($member)->import_membership_number,
+                    ])->filter()->unique()->values();
+
+                    if ($membershipNumbers->isNotEmpty()) {
+                        $memberLabel .= ' (Membership: ' . $membershipNumbers->implode(' / ') . ')';
+                    }
+
+                    return [
+                        'id' => $loan->id,
+                        'text' => $loan->loan_number . ' - ' . $memberLabel,
+                        'member_id' => $loan->member_id,
+                        'member_name' => optional($member)->full_name,
+                        'balance' => $loan->total_outstanding_balance,
+                        'schedule_balance' => $loan->schedule_balance ?? 0,
+                    ];
+                });
                 break;
 
             case 'savings-accounts':

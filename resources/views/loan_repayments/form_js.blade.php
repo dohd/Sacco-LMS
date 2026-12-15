@@ -1,23 +1,47 @@
 <script>
 $(function () {
 
+    function updateLoanDetails(loan) {
+        const balance = parseFloat(loan.balance || 0);
+        const scheduleBalance = parseFloat(loan.schedule_balance || 0);
+
+        $('#member_id').val(loan.member_id || loan.memberId || '');
+        $('#member_display').val(loan.member_name || loan.memberName || '');
+        $('#loan_balance').val(balance.toLocaleString('en-KE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }));
+        $('#schedule_balance').val(scheduleBalance.toLocaleString('en-KE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }));
+    }
+
+    function clearLoanDetails() {
+        $('#member_id').val('');
+        $('#member_display').val('');
+        $('#loan_balance').val('');
+        $('#schedule_balance').val('');
+    }
+
+    $('#loan_id').on('select2:select', function (event) {
+        updateLoanDetails(event.params.data || {});
+    });
+
     $('#loan_id').on('change', function () {
-
         const option = $(this).find(':selected');
+        const loan = option.data('select2-result') || option.data();
 
-        const memberId = option.data('member-id');
-        const memberName = option.data('member-name');
-        const balance = parseFloat(option.data('balance') || 0);
+        if (!this.value) {
+            clearLoanDetails();
+            return;
+        }
 
-        $('#member_id').val(memberId || '');
-        $('#member_display').val(memberName || '');
-
-        $('#loan_balance').val(
-            balance.toLocaleString('en-KE', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            })
-        );
+        // Select2 AJAX results may not have been copied to the option yet when
+        // its native change event fires. select2:select handles that case.
+        if (loan.member_id || loan.member_name || loan.balance !== undefined || loan.schedule_balance !== undefined) {
+            updateLoanDetails(loan);
+        }
     });
 
     if ($('#loan_id').val()) {

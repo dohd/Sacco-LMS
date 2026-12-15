@@ -50,7 +50,7 @@
                                value="{{ $loanRepayment->loan_id }}">
 
                         <input type="text"
-                               class="form-control"
+                               class="form-control bg-light"
                                value="{{ optional($loanRepayment->loan)->loan_number }}"
                                readonly>
 
@@ -91,7 +91,7 @@
 
                         <input type="text"
                                id="member_display"
-                               class="form-control"
+                               class="form-control bg-light"
                                value="{{ optional($loanRepayment->member)->full_name }}"
                                readonly>
 
@@ -104,7 +104,7 @@
 
                         <input type="text"
                                id="member_display"
-                               class="form-control"
+                               class="form-control bg-light"
                                placeholder="Member will appear here"
                                readonly>
 
@@ -128,7 +128,7 @@
 
                         <input type="text"
                                id="loan_balance"
-                               class="form-control"
+                               class="form-control bg-light"
                                value="{{ $isEdit
                                    ? number_format(optional($loanRepayment->loan)->total_outstanding_balance ?? 0, 2)
                                    : '' }}"
@@ -138,21 +138,30 @@
 
                 </div>
 
-
-                {{-- Status --}}
+                {{-- Current schedule balance --}}
                 <div class="col-md-6">
 
                     <label class="form-label">
-                        Status
+                        Current Schedule Balance
                     </label>
 
-                    <input type="text"
-                           class="form-control"
-                           value="{{ $isEdit ? ucfirst($loanRepayment->status) : 'Pending' }}"
-                           readonly>
+                    <div class="input-group">
+
+                        <span class="input-group-text">
+                            KES
+                        </span>
+
+                        <input type="text"
+                               id="schedule_balance"
+                               class="form-control bg-light"
+                               value="{{ $isEdit
+                                   ? number_format(optional($loanRepayment->loan)->repaymentSchedules->sum('outstanding_amount') ?? 0, 2)
+                                   : '' }}"
+                               readonly>
+
+                    </div>
 
                 </div>
-
             </div>
 
         </div>
