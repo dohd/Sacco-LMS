@@ -76,7 +76,15 @@ function initializeSelect2($select) {
             url: ajaxUrl,
             dataType: 'json',
             delay: 250,
-            data: params => ({q: params.term || '', page: params.page || 1, active: $select.data('active') || '', exclude_member_id: $select.data('exclude-member') || ''}),
+            data: params => ({
+                q: params.term || '',
+                page: params.page || 1,
+                active: $select.data('active') || '',
+                exclude_member_id: $select.data('exclude-member') || '',
+                source_account_id: $select.data('source-account-select')
+                    ? $($select.data('source-account-select')).val() || ''
+                    : '',
+            }),
             processResults: response => response,
             cache: true,
         };

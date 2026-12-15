@@ -152,6 +152,15 @@ class SelectOptionsController extends Controller
                     && !$this->hasSaccoPermission('approve-savings-withdrawal')) {
                     $query->whereIn('member_id', Member::where('user_id', auth()->id())->select('id'));
                 }
+                if ($request->filled('source_account_id')) {
+                    $source = SavingsAccount::find($request->input('source_account_id'));
+                    if ($source) {
+                        $query->where('member_id', $source->member_id)
+                            ->where('id', '!=', $source->id);
+                    } else {
+                        $query->whereRaw('1 = 0');
+                    }
+                }
                 if ($request->boolean('active')) $query->where('status', 'active');
                 if ($id) $query->whereKey($id);
                 elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")->orWhere('import_membership_number', 'like', "{$term}%")));
@@ -170,6 +179,14 @@ class SelectOptionsController extends Controller
 
             case 'share-accounts':
                 $query = ShareAccount::with(['member', 'shareProduct']);
+                if ($request->filled('source_account_id')) {
+                    $source = ShareAccount::find($request->input('source_account_id'));
+                    if ($source) {
+                        $query->where('id', '!=', $source->id);
+                    } else {
+                        $query->whereRaw('1 = 0');
+                    }
+                }
                 if ($request->boolean('active')) $query->where('status', 'active');
                 if ($id) $query->whereKey($id);
                 elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")->orWhere('import_membership_number', 'like', "{$term}%")));

@@ -104,6 +104,9 @@ $(document).ready(function () {
     }
 
     bindSelect2ValueChange($('#share_account_id'), updateAccountSnapshot);
+    bindSelect2ValueChange($('#share_account_id'), function () {
+        $('#destination_share_account_id').val(null).trigger('change');
+    });
     $('#transaction_type').on('change', updateDirection);
     $('#transaction_type').on('change', toggleTransferRecipient);
     $('#direction, #units').on('change input', calculateTransaction);

@@ -22,9 +22,8 @@
             <div class="card-body">
 
                 <div class="row g-3">
-
                     {{-- Share Account --}}
-                    <div class="col-md-6">
+                    <div class="col-md-8">
                         <label for="share_account_id" class="form-label">
                             Share Account <span class="text-danger">*</span>
                         </label>
@@ -48,7 +47,7 @@
                     </div>
 
                     {{-- Transaction Type --}}
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="transaction_type" class="form-label">
                             Transaction Type <span class="text-danger">*</span>
                         </label>
@@ -75,7 +74,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-6 d-none" id="transferRecipientWrapper">
+                    <div class="col-md-8 d-none" id="transferRecipientWrapper">
                         <label for="destination_share_account_id" class="form-label">
                             Recipient Share Account <span class="text-danger">*</span>
                         </label>
@@ -84,6 +83,7 @@
                                 class="form-select select2-ajax"
                                 @if(isset($shareTransaction)) disabled @endif
                                 data-ajax-url="{{ route('select_options', 'share-accounts') }}"
+                                data-source-account-select="#share_account_id"
                                 data-selected-id="{{ old('destination_share_account_id', $transferCounterpartId) }}"
                                 data-active="1"
                                 data-placeholder="Search recipient account or member">
@@ -94,7 +94,6 @@
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>
-
                 </div>
 
             </div>

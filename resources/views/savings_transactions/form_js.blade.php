@@ -63,6 +63,9 @@ $(function () {
     }
 
     bindSelect2ValueChange($('#savings_account_id'), updateCurrentBalance);
+    bindSelect2ValueChange($('#savings_account_id'), function () {
+        $('#destination_savings_account_id').val(null).trigger('change');
+    });
     $('#transaction_type').on('change', updateDirection);
     $('#amount').on('input', updatePreview);
 

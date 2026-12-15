@@ -10,7 +10,7 @@
 
     <div class="card-body">
         <div class="row">
-            <div class="col-md-4 mb-3">
+            <div class="col-md-6 mb-3">
                 <label class="form-label">Savings Account <span class="text-danger">*</span></label>
                 <select name="savings_account_id" id="savings_account_id" class="form-select select2-ajax" data-ajax-url="{{ route('select_options', 'savings-accounts') }}" data-selected-id="{{ old('savings_account_id', $transx->savings_account_id ?? '') }}" data-placeholder="Search account number or member" required>
                     <option value="">Select Savings Account</option>
@@ -163,6 +163,8 @@
                         id="destination_savings_account_id"
                         class="form-select select2-ajax"
                         data-ajax-url="{{ route('select_options', 'savings-accounts') }}"
+                        data-active="1"
+                        data-source-account-select="#savings_account_id"
                         data-placeholder="Search destination account">
 
                     <option value="">Select Destination Account</option>
