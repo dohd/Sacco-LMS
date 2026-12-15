@@ -26,7 +26,7 @@ class LoanRepaymentsController extends Controller
         $this->middleware(function ($request, $next) {
             $action = $request->route()->getActionMethod();
             $isMember = auth()->user()->hasRoleCode('member');
-            if ($isMember && in_array($action, ['create', 'store', 'earlySettlementQuote'], true)) {
+            if ($isMember && in_array($action, ['create', 'store', 'earlySettlementQuote', 'overpaymentQuote'], true)) {
                 $this->requireSaccoPermission('view-own-loan');
             } elseif (!in_array($action, ['index', 'show'], true)) {
                 $this->requireSaccoPermission($action === 'reverse' ? 'reverse-repayment' : 'confirm-repayment');
@@ -408,6 +408,29 @@ class LoanRepaymentsController extends Controller
             'quote' => app(\App\Services\LoanEarlySettlementService::class)
                 ->quote($loan, $validated['payment_date']),
         ]);
+    }
+
+    /** Preview the normal repayment allocation without changing loan or repayment records. */
+    public function overpaymentQuote(Request $request)
+    {
+        $validated = $request->validate([
+            'loan_id' => ['required', 'integer', 'exists:loans,id'],
+            'amount_paid' => ['required', 'numeric', 'gt:0'],
+            'payment_date' => ['required', 'date'],
+        ]);
+
+        $loan = Loan::findOrFail($validated['loan_id']);
+        if (auth()->user()->hasRoleCode('member')) {
+            abort_unless($this->ownsMember($loan->member_id), 403);
+        }
+
+        $payload = app(\App\Services\LoanRepaymentAllocationPreviewService::class)->preview(
+            $loan,
+            round((float) $validated['amount_paid'], 2),
+            $validated['payment_date']
+        );
+
+        return response()->json(['preview' => $payload]);
     }
 
     // reverse repayment

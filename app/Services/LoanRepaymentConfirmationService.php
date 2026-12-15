@@ -127,21 +127,12 @@ class LoanRepaymentConfirmationService
             // Legacy balances have no reliable historical schedule. Apply receipts
             // directly to their carried balances: penalties, accrued interest,
             // fees, then principal. No disbursement or schedule is fabricated.
-            $penaltyPaid = min($remaining, max(0, round((float) $loan->penalty_balance, 4)));
-            $remaining = round($remaining - $penaltyPaid, 4);
-            $penaltyAmount = round($penaltyAmount + $penaltyPaid, 4);
-
-            $interestPaid = min($remaining, max(0, round((float) $loan->interest_balance, 4)));
-            $remaining = round($remaining - $interestPaid, 4);
-            $interestAmount = round($interestAmount + $interestPaid, 4);
-
-            $feesPaid = min($remaining, max(0, round((float) $loan->fees_balance, 4)));
-            $remaining = round($remaining - $feesPaid, 4);
-            $feesAmount = round($feesAmount + $feesPaid, 4);
-
-            $principalPaid = min($remaining, max(0, round((float) $loan->principal_balance, 4)));
-            $remaining = round($remaining - $principalPaid, 4);
-            $principalAmount = round($principalAmount + $principalPaid, 4);
+            $openingAllocation = $this->allocateOpeningBalance($loan, $remaining);
+            $remaining = $openingAllocation['remaining'];
+            $penaltyAmount = round($penaltyAmount + $openingAllocation['penalty'], 4);
+            $interestAmount = round($interestAmount + $openingAllocation['interest'], 4);
+            $feesAmount = round($feesAmount + $openingAllocation['fees'], 4);
+            $principalAmount = round($principalAmount + $openingAllocation['principal'], 4);
         }
 
         foreach (($scheduleFreeOpeningLoan ? [] : $schedules) as $schedule) {
@@ -157,28 +148,15 @@ class LoanRepaymentConfirmationService
                 continue;
             }
 
-            // 1. Penalty Component Allocation
-            $penaltyOutstanding = max(0, round($schedule->penalty_due - $schedule->penalty_paid, 4));
-            $penaltyPaid = min($remaining, $penaltyOutstanding);
-            $remaining = round($remaining - $penaltyPaid, 4);
+            $scheduleAllocation = $this->allocateScheduleAmount($schedule, $remaining);
+            $penaltyPaid = $scheduleAllocation['penalty'];
+            $interestPaid = $scheduleAllocation['interest'];
+            $feesPaid = $scheduleAllocation['fees'];
+            $principalPaid = $scheduleAllocation['principal'];
+            $remaining = $scheduleAllocation['remaining'];
             $penaltyAmount = round($penaltyAmount + $penaltyPaid, 4);
-
-            // 2. Interest Component Allocation
-            $interestOutstanding = max(0, round($schedule->interest_due - $schedule->interest_paid, 4));
-            $interestPaid = min($remaining, $interestOutstanding);
-            $remaining = round($remaining - $interestPaid, 4);
             $interestAmount = round($interestAmount + $interestPaid, 4);
-
-            // 3. Capitalized Fees Component Allocation
-            $feesOutstanding = max(0, round($schedule->fees_due - $schedule->fees_paid, 4));
-            $feesPaid = min($remaining, $feesOutstanding);
-            $remaining = round($remaining - $feesPaid, 4);
             $feesAmount = round($feesAmount + $feesPaid, 4);
-
-            // 4. Base Principal Component Allocation
-            $principalOutstanding = max(0, round($schedule->principal_due - $schedule->principal_paid, 4));
-            $principalPaid = min($remaining, $principalOutstanding);
-            $remaining = round($remaining - $principalPaid, 4);
             $principalAmount = round($principalAmount + $principalPaid, 4);
 
             $allocationTotal = round($principalPaid + $interestPaid + $feesPaid + $penaltyPaid, 4);
@@ -387,6 +365,43 @@ class LoanRepaymentConfirmationService
         }
 
         return $repayment->fresh();
+    }
+
+    /** Calculate a schedule's waterfall allocation without changing the schedule. */
+    public function allocateScheduleAmount(LoanRepaymentSchedule $schedule, float $remaining): array
+    {
+        $penalty = min($remaining, max(0, round((float) $schedule->penalty_due - (float) $schedule->penalty_paid, 4)));
+        $remaining = round($remaining - $penalty, 4);
+        $interest = min($remaining, max(0, round((float) $schedule->interest_due - (float) $schedule->interest_paid, 4)));
+        $remaining = round($remaining - $interest, 4);
+        $fees = min($remaining, max(0, round((float) $schedule->fees_due - (float) $schedule->fees_paid, 4)));
+        $remaining = round($remaining - $fees, 4);
+        $principal = min($remaining, max(0, round((float) $schedule->principal_due - (float) $schedule->principal_paid, 4)));
+        $remaining = round($remaining - $principal, 4);
+
+        return [
+            'penalty' => $penalty,
+            'interest' => $interest,
+            'fees' => $fees,
+            'principal' => $principal,
+            'total' => round($penalty + $interest + $fees + $principal, 4),
+            'remaining' => $remaining,
+        ];
+    }
+
+    /** Calculate an opening-balance loan's waterfall allocation without changing the loan. */
+    public function allocateOpeningBalance(Loan $loan, float $remaining): array
+    {
+        $penalty = min($remaining, max(0, round((float) $loan->penalty_balance, 4)));
+        $remaining = round($remaining - $penalty, 4);
+        $interest = min($remaining, max(0, round((float) $loan->interest_balance, 4)));
+        $remaining = round($remaining - $interest, 4);
+        $fees = min($remaining, max(0, round((float) $loan->fees_balance, 4)));
+        $remaining = round($remaining - $fees, 4);
+        $principal = min($remaining, max(0, round((float) $loan->principal_balance, 4)));
+        $remaining = round($remaining - $principal, 4);
+
+        return compact('penalty', 'interest', 'fees', 'principal', 'remaining');
     }
 
     /** Rebuild unpaid installments across the same remaining term after principal prepayment. */

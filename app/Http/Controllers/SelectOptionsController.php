@@ -108,7 +108,15 @@ class SelectOptionsController extends Controller
 
             case 'loans':
                 $query = Loan::with('member')
-                    ->withSum('repaymentSchedules as schedule_balance', 'outstanding_amount')
+                    ->with(['repaymentSchedules' => function ($scheduleQuery) {
+                        $scheduleQuery->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+                            ->where('outstanding_amount', '>', 0)
+                            ->orderBy('due_date')->orderBy('installment_number');
+                    }])
+                    ->withSum(['repaymentSchedules as schedule_balance' => function ($scheduleQuery) {
+                        $scheduleQuery->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+                            ->where('outstanding_amount', '>', 0);
+                    }], 'outstanding_amount')
                     ->whereIn('status', ['active', 'in_arrears', 'restructured']);
                 if (auth()->user()->hasRoleCode('member')) $query->where('member_id', auth()->user()->member->id);
                 if ($id) $query->whereKey($id);
@@ -132,6 +140,7 @@ class SelectOptionsController extends Controller
                         'member_name' => optional($member)->full_name,
                         'balance' => $loan->total_outstanding_balance,
                         'schedule_balance' => $loan->schedule_balance ?? 0,
+                        'next_installment_due' => optional($loan->repaymentSchedules->first())->outstanding_amount ?? 0,
                     ];
                 });
                 break;

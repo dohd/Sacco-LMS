@@ -133,6 +133,7 @@ Route::group(['middleware' => ['auth', 'member.credentials']], function() {
     Route::post('loan_repayments/reverse/{id}', [LoanRepaymentsController::class, 'reverse'])->name('loan_repayments.reverse');
     Route::post('loan_repayments/confirm/{id}', [LoanRepaymentsController::class, 'confirm'])->name('loan_repayments.confirm');
     Route::get('loan_repayments/early-settlement-quote', [LoanRepaymentsController::class, 'earlySettlementQuote'])->name('loan_repayments.early_settlement_quote');
+    Route::get('loan_repayments/overpayment-quote', [LoanRepaymentsController::class, 'overpaymentQuote'])->name('loan_repayments.overpayment_quote');
     Route::resource('loan_repayments', LoanRepaymentsController::class);
 
     // Savings

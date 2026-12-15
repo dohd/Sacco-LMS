@@ -4,6 +4,7 @@ $(function () {
     function updateLoanDetails(loan) {
         const balance = parseFloat(loan.balance || 0);
         const scheduleBalance = parseFloat(loan.schedule_balance || 0);
+        const nextInstallmentDue = parseFloat(loan.next_installment_due || 0);
 
         $('#member_id').val(loan.member_id || loan.memberId || '');
         $('#member_display').val(loan.member_name || loan.memberName || '');
@@ -15,6 +16,9 @@ $(function () {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         }));
+        $('#scheduleBalanceGroup').toggleClass('d-none', scheduleBalance <= 0);
+        $('#next_installment_due').val(nextInstallmentDue);
+        scheduleOverpaymentQuote();
     }
 
     function clearLoanDetails() {
@@ -22,6 +26,9 @@ $(function () {
         $('#member_display').val('');
         $('#loan_balance').val('');
         $('#schedule_balance').val('');
+        $('#scheduleBalanceGroup').addClass('d-none');
+        $('#next_installment_due').val('0');
+        scheduleOverpaymentQuote();
     }
 
     $('#loan_id').on('select2:select', function (event) {
@@ -80,6 +87,7 @@ $(function () {
                     ' | Fees KES ' + Number(quote.fees).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
                     ' | Penalties KES ' + Number(quote.penalties).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>'
                 );
+                scheduleOverpaymentQuote();
             })
             .fail(function (xhr) {
                 const message = xhr.responseJSON && xhr.responseJSON.message
@@ -89,9 +97,79 @@ $(function () {
             });
     }
 
+    let overpaymentQuoteTimer = null;
+    let overpaymentQuoteRequest = null;
+
+    function scheduleOverpaymentQuote() {
+        clearTimeout(overpaymentQuoteTimer);
+        if (overpaymentQuoteRequest) {
+            overpaymentQuoteRequest.abort();
+            overpaymentQuoteRequest = null;
+        }
+
+        const $info = $('#overpaymentInfo');
+        const payment = parseFloat($('#amount_paid').val()) || 0;
+        const installmentDue = parseFloat($('#next_installment_due').val()) || 0;
+        const isEarlySettlement = $('#is_early_settlement').is(':checked');
+
+        if (isEarlySettlement || installmentDue <= 0 || payment <= installmentDue) {
+            $info.addClass('d-none').empty();
+            return;
+        }
+
+        const loanId = $('[name="loan_id"]').val();
+        const paymentDate = $('#payment_date').val();
+        if (!loanId || !paymentDate) {
+            $info.addClass('d-none').empty();
+            return;
+        }
+
+        $info.removeClass('d-none').text('Calculating repayment allocation...');
+        overpaymentQuoteTimer = setTimeout(function () {
+            overpaymentQuoteRequest = $.getJSON($info.data('quote-url'), {
+                loan_id: loanId,
+                amount_paid: payment,
+                payment_date: paymentDate
+            }).done(function (response) {
+                const quote = response.preview;
+                const formatMoney = value => Number(value || 0).toLocaleString('en-KE', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                const scheduleImpact = quote.schedule_recalculated
+                    ? 'The term remains at ' + quote.remaining_installments + ' installments; the revised installment is KES ' + formatMoney(quote.monthly_installment) + '. Revised interest is recognized as each installment falls due.'
+                    : 'No future installment schedule was recalculated for this payment.';
+                const unallocatedNotice = Number(quote.unallocated) > 0
+                    ? '<div class="text-danger mt-1">KES ' + formatMoney(quote.unallocated) + ' remains unallocated and cannot be posted until an overpayment account is configured.</div>'
+                    : '';
+
+                $info.html(
+                    '<strong>Overpayment preview: KES ' + formatMoney(quote.amount_paid) + '</strong>' +
+                    '<div class="small mt-2">Applied to installments due by the payment date: <strong>KES ' + formatMoney(quote.scheduled_installments) + '</strong></div>' +
+                    '<div class="small">Penalties: KES ' + formatMoney(quote.penalties) + ' | Interest: KES ' + formatMoney(quote.interest) + ' | Fees: KES ' + formatMoney(quote.fees) + ' | Principal: KES ' + formatMoney(quote.principal) + '</div>' +
+                    '<div class="small">Of the principal, KES ' + formatMoney(quote.principal_prepayment) + ' is an extra principal prepayment after due installments are covered.</div>' +
+                    '<div class="small mt-1">' + scheduleImpact + '</div>' + unallocatedNotice +
+                    '<div class="small mt-2">The payment is applied oldest due installment first: penalties, interest, fees, then principal. This is an installment overpayment, not an early settlement; early settlement uses the separate payoff quote and future-interest waiver.</div>'
+                );
+            }).fail(function (xhr, status) {
+                if (status === 'abort') return;
+                const response = xhr.responseJSON || {};
+                const errors = response.errors ? Object.values(response.errors).flat() : [];
+                $info.text(response.message || errors[0] || 'Could not calculate the repayment allocation preview.');
+            }).always(function () {
+                overpaymentQuoteRequest = null;
+            });
+        }, 300);
+    }
+
     $('#is_early_settlement').on('change', refreshEarlySettlementQuote);
+    $('#is_early_settlement').on('change', scheduleOverpaymentQuote);
     $('#payment_date').on('change', refreshEarlySettlementQuote);
     $('#loan_id').on('change', refreshEarlySettlementQuote);
+    $('#payment_date').on('change', scheduleOverpaymentQuote);
+    $('#loan_id').on('change', scheduleOverpaymentQuote);
+    $('#amount_paid').on('input change', scheduleOverpaymentQuote);
+    scheduleOverpaymentQuote();
     if ($('#is_early_settlement').is(':checked')) {
         refreshEarlySettlementQuote();
     }

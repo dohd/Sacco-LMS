@@ -1,6 +1,16 @@
 @php
     $isEdit = isset($loanRepayment);
     $isPending = !$isEdit || $loanRepayment->status === 'pending';
+    $loan = $isEdit ? $loanRepayment->loan : null;
+    $nextInstallment = $loan
+        ? $loan->repaymentSchedules()->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+            ->where('outstanding_amount', '>', 0)->orderBy('due_date')->orderBy('installment_number')->first()
+        : null;
+    $nextInstallmentDue = (float) optional($nextInstallment)->outstanding_amount;
+    $scheduleBalance = $isEdit && $loan
+        ? (float) $loan->repaymentSchedules()->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+            ->where('outstanding_amount', '>', 0)->sum('outstanding_amount')
+        : 0;
 
     $paymentMethods = [
         'cash' => 'Cash',
@@ -139,7 +149,7 @@
                 </div>
 
                 {{-- Current schedule balance --}}
-                <div class="col-md-6">
+                <div class="col-md-6 {{ $scheduleBalance > 0 ? '' : 'd-none' }}" id="scheduleBalanceGroup">
 
                     <label class="form-label">
                         Current Schedule Balance
@@ -154,14 +164,17 @@
                         <input type="text"
                                id="schedule_balance"
                                class="form-control bg-light"
-                               value="{{ $isEdit
-                                   ? number_format(optional($loanRepayment->loan)->repaymentSchedules->sum('outstanding_amount') ?? 0, 2)
-                                   : '' }}"
+                               value="{{ $scheduleBalance > 0 ? number_format($scheduleBalance, 2, '.', '') : '' }}"
                                readonly>
 
                     </div>
 
                 </div>
+
+                <input type="hidden"
+                       id="next_installment_due"
+                       value="{{ $nextInstallmentDue }}"
+                       data-quote-url="{{ route('loan_repayments.overpayment_quote') }}">
             </div>
 
         </div>
@@ -234,6 +247,7 @@
                         </div>
                     </div>
                     <div id="settlementQuote" class="alert alert-info mt-3 mb-0 d-none" aria-live="polite"></div>
+                    <div id="overpaymentInfo" class="alert alert-warning mt-3 mb-0 d-none" aria-live="polite"></div>
                 </div>
 
 
