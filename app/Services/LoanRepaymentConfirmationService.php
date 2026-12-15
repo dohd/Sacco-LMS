@@ -10,10 +10,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Confirms a pending loan repayment: allocates it to the schedule (penalty,
- * interest, fees, then principal, oldest installment first), updates the loan
- * balances and status, releases guarantors on full repayment and posts the
- * receipt to the ledger.
+ * Confirms a pending loan repayment: allocates it to due installments (penalty,
+ * interest, fees, then principal, oldest first), applies excess to principal,
+ * updates any remaining schedule and posts the receipt to the ledger.
  *
  * Must run inside a transaction.
  */
@@ -63,6 +62,12 @@ class LoanRepaymentConfirmationService
             ->orderBy('installment_number')
             ->lockForUpdate()
             ->get();
+        $loanBefore = $loan->only([
+            'principal_balance', 'interest_balance', 'fees_balance', 'penalty_balance',
+            'total_outstanding_balance', 'principal_paid', 'interest_paid', 'fees_paid',
+            'penalties_paid', 'total_paid', 'monthly_installment', 'maturity_date',
+            'repayment_period_months', 'first_repayment_date', 'status',
+        ]);
 
         $isEarlySettlement = (bool) $repayment->is_early_settlement;
         if ($isEarlySettlement && !$post) {
@@ -140,6 +145,11 @@ class LoanRepaymentConfirmationService
         }
 
         foreach (($scheduleFreeOpeningLoan ? [] : $schedules) as $schedule) {
+
+            if (!$isEarlySettlement && Carbon::parse($schedule->due_date)->toDateString() > Carbon::parse($repayment->payment_date)->toDateString()) {
+                $scheduleStatuses[] = $schedule->status;
+                continue;
+            }
 
             if ($remaining <= 0) {
                 // Unmodified schedules retain their existing state profiles
@@ -224,6 +234,23 @@ class LoanRepaymentConfirmationService
             ];
         }
 
+        $overpaymentAppliedToPrincipal = 0.0;
+        if (!$isEarlySettlement && !$scheduleFreeOpeningLoan && $remaining > 0) {
+            $hasPreviouslyPaidFutureInstallment = $schedules->contains(function ($schedule) use ($repayment) {
+                return Carbon::parse($schedule->due_date)->toDateString() > Carbon::parse($repayment->payment_date)->toDateString()
+                    && round((float) $schedule->total_paid, 2) > 0;
+            });
+            if ($hasPreviouslyPaidFutureInstallment) {
+                throw ValidationException::withMessages([
+                    'amount_paid' => 'The remaining schedule includes a previously prepaid future installment. Resolve that advance before applying an additional principal prepayment.',
+                ]);
+            }
+            $remainingPrincipal = max(0, round((float) $loan->principal_balance - $principalAmount - $feesAmount, 4));
+            $overpaymentAppliedToPrincipal = min($remaining, $remainingPrincipal);
+            $principalAmount = round($principalAmount + $overpaymentAppliedToPrincipal, 4);
+            $remaining = round($remaining - $overpaymentAppliedToPrincipal, 4);
+        }
+
         $unallocatedAmount = round($remaining, 4);
 
         /*
@@ -235,6 +262,34 @@ class LoanRepaymentConfirmationService
         $newInterestBalance = max(0, round($loan->interest_balance - $interestAmount - $interestWaived, 4));
         $newFeesBalance = max(0, round($loan->fees_balance - $feesAmount, 4));
         $newPenaltyBalance = max(0, round($loan->penalty_balance - $penaltyAmount, 4));
+
+        $scheduleRecalculation = null;
+        if ($overpaymentAppliedToPrincipal > 0) {
+            $futureSchedules = $schedules->filter(function ($schedule) use ($repayment) {
+                return Carbon::parse($schedule->due_date)->toDateString() > Carbon::parse($repayment->payment_date)->toDateString();
+            })->values();
+
+            if ($futureSchedules->isNotEmpty()) {
+                $scheduleRecalculation = $this->recalculateRemainingSchedule(
+                    $loan,
+                    $repayment,
+                    $futureSchedules,
+                    $newPrincipalBalance,
+                    $newInterestBalance,
+                    $newFeesBalance,
+                    $newPenaltyBalance,
+                    $loanBefore
+                );
+                if ($scheduleRecalculation) {
+                    $newInterestBalance = $scheduleRecalculation['interest_balance'];
+                } else {
+                    $principalAmount = round($principalAmount - $overpaymentAppliedToPrincipal, 4);
+                    $remaining = round($remaining + $overpaymentAppliedToPrincipal, 4);
+                    $unallocatedAmount = round($remaining, 4);
+                    $newPrincipalBalance = max(0, round($loan->principal_balance - ($principalAmount + $feesAmount), 4));
+                }
+            }
+        }
 
         $newTotalOutstanding = round($newPrincipalBalance + $newInterestBalance + $newFeesBalance + $newPenaltyBalance, 4);
 
@@ -289,6 +344,7 @@ class LoanRepaymentConfirmationService
             'penalty_amount' => round($penaltyAmount, 2),
             'interest_waived' => round($interestWaived, 2),
             'unallocated_amount' => round($unallocatedAmount, 2),
+            'schedule_recalculation_snapshot' => $scheduleRecalculation ? $scheduleRecalculation['snapshot'] : null,
             'status' => 'confirmed',
         ]);
 
@@ -307,6 +363,8 @@ class LoanRepaymentConfirmationService
             'penalties_paid' => round($newLoanPenaltiesPaid, 2),
             'total_paid' => round($newTotalPaid, 2),
             'status' => $loanStatus,
+            'monthly_installment' => $scheduleRecalculation['monthly_installment'] ?? $loan->monthly_installment,
+            'maturity_date' => $scheduleRecalculation['maturity_date'] ?? $loan->maturity_date,
             'closed_date' => $isEarlySettlement ? $repayment->payment_date : $loan->closed_date,
             'closed_by' => $isEarlySettlement ? Auth::id() : $loan->closed_by,
             'closure_reason' => $isEarlySettlement
@@ -329,5 +387,89 @@ class LoanRepaymentConfirmationService
         }
 
         return $repayment->fresh();
+    }
+
+    /** Rebuild unpaid installments across the same remaining term after principal prepayment. */
+    private function recalculateRemainingSchedule($loan, LoanRepayment $repayment, $futureSchedules, float $principal, float $interestBalance, float $feesBalance, float $penaltyBalance, array $loanBefore): ?array
+    {
+        $loan->loadMissing('loanApplication.loanProduct');
+        $product = optional($loan->loanApplication)->loanProduct;
+        if (!$product || $principal <= 0) {
+            return null;
+        }
+
+        $oldForecasts = $futureSchedules->map(function ($schedule) {
+            return $schedule->future_interest_due !== null
+                ? round((float) $schedule->future_interest_due, 2)
+                : round((float) $schedule->interest_due, 2);
+        })->values();
+        $oldForecastTotal = round($oldForecasts->sum(), 2);
+        $carriedInterest = max(0, round($interestBalance - $oldForecastTotal, 2));
+        $capitalizedFees = min($principal, round($futureSchedules->sum(function ($schedule) {
+            return max(0, (float) $schedule->fees_due - (float) $schedule->fees_paid);
+        }), 2));
+        $firstSchedule = $futureSchedules->first();
+        $firstNumber = (int) $futureSchedules->min('installment_number');
+        $months = $futureSchedules->count();
+
+        $schedule = app(LoanAmortizationService::class)->buildRestructureSchedule(
+            $principal,
+            $capitalizedFees,
+            $carriedInterest,
+            $feesBalance,
+            $penaltyBalance,
+            $months,
+            (float) ($loan->interest_rate ?: $product->interest_rate),
+            $loan->interest_method ?: $product->interest_method,
+            $product->interest_frequency,
+            $firstSchedule->due_date,
+            $firstNumber,
+            (bool) $loan->interest_deferred
+        );
+
+        $forecastDelta = round($schedule['interest_total'] - $oldForecastTotal, 2);
+        if (abs($forecastDelta) >= 0.01 && (!$product->interest_receivable_account_id || ($loan->interest_deferred
+            ? !$product->unearned_interest_account_id
+            : !$product->interest_income_account_id))) {
+            throw ValidationException::withMessages([
+                'amount_paid' => 'The loan product needs interest receivable and the configured unearned interest or interest income account before its schedule can be recalculated.',
+            ]);
+        }
+
+        $scheduleSnapshot = $futureSchedules->map(function ($item) {
+            return $item->getAttributes();
+        })->values()->all();
+
+        foreach ($futureSchedules as $oldSchedule) {
+            $oldSchedule->update(['status' => 'waived', 'outstanding_amount' => 0]);
+        }
+
+        $newRows = [];
+        foreach ($schedule['rows'] as $index => $row) {
+            $oldForecast = (float) ($oldForecasts[$index] ?? 0);
+            $row['interest_adjustment_amount'] = round((float) $row['future_interest_due'] - $oldForecast, 2);
+            $row['loan_id'] = $loan->id;
+            $row['member_id'] = $loan->member_id;
+            $row['remarks'] = 'Installment recalculated after principal overpayment ' . $repayment->repayment_number . '.';
+            $row['created_at'] = now();
+            $row['updated_at'] = now();
+            $newRows[] = $row;
+        }
+        LoanRepaymentSchedule::insert($newRows);
+
+        $createdIds = LoanRepaymentSchedule::where('loan_id', $loan->id)
+            ->where('remarks', 'Installment recalculated after principal overpayment ' . $repayment->repayment_number . '.')
+            ->pluck('id')->all();
+
+        return [
+            'interest_balance' => round($carriedInterest + $schedule['interest_total'], 2),
+            'monthly_installment' => $schedule['monthly_installment'],
+            'maturity_date' => $schedule['maturity_date'],
+            'snapshot' => [
+                'old_schedules' => $scheduleSnapshot,
+                'created_schedule_ids' => $createdIds,
+                'loan_before' => $loanBefore,
+            ],
+        ];
     }
 }

@@ -16,6 +16,7 @@ class LoanRepaymentSchedule extends Model
 
     protected $casts = [
         'interest_waived' => 'decimal:2',
+        'interest_adjustment_amount' => 'decimal:2',
     ];
 
     /**

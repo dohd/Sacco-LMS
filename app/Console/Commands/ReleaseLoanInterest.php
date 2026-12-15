@@ -10,7 +10,7 @@ class ReleaseLoanInterest extends Command
 {
     protected $signature = 'loans:release-interest {--date= : Release installments due on or before this date (default today)}';
 
-    protected $description = 'Release interest from unearned interest to income for installments that have fallen due';
+    protected $description = 'Apply due-date schedule interest adjustments and release unearned interest';
 
     public function handle(LoanInterestReleaseService $service): int
     {
@@ -18,6 +18,7 @@ class ReleaseLoanInterest extends Command
         $result = $service->run($asOf);
 
         $this->info("Released {$result['released']} installment(s), total interest " . number_format($result['total'], 2) . '.');
+        $this->info("Applied {$result['adjusted']} revised interest adjustment(s), total adjustment " . number_format($result['adjustment_total'], 2) . '.');
         if ($result['failed'] > 0) {
             $this->error("{$result['failed']} installment(s) failed; see the log.");
             return 1;

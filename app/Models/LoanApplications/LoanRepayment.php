@@ -18,6 +18,7 @@ class LoanRepayment extends Model
     protected $casts = [
         'is_early_settlement' => 'boolean',
         'interest_waived' => 'decimal:2',
+        'schedule_recalculation_snapshot' => 'array',
     ];
 
     /**

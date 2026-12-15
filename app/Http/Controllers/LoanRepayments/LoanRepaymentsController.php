@@ -441,6 +441,22 @@ class LoanRepaymentsController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                $scheduleSnapshot = $repayment->schedule_recalculation_snapshot;
+                if ($scheduleSnapshot && LoanRepayment::where('loan_id', $loan->id)
+                    ->where('status', 'confirmed')->where('id', '>', $repayment->id)->exists()) {
+                    throw ValidationException::withMessages([
+                        'repayment' => 'This overpayment changed the remaining schedule. Reverse later confirmed repayments first, then reverse this repayment.',
+                    ]);
+                }
+                if ($scheduleSnapshot && LoanRepaymentAllocation::whereIn(
+                    'loan_repayment_schedule_id',
+                    $scheduleSnapshot['created_schedule_ids']
+                )->where('loan_repayment_id', '!=', $repayment->id)->where('status', 'active')->exists()) {
+                    throw ValidationException::withMessages([
+                        'repayment' => 'A later repayment uses the revised schedule. Reverse that repayment first, then reverse this overpayment.',
+                    ]);
+                }
+
                 $allocations = LoanRepaymentAllocation::where(
                     'loan_repayment_id',
                     $repayment->id
@@ -694,6 +710,30 @@ class LoanRepaymentsController extends Controller
                     'closed_by' => $isEarlySettlement ? null : $loan->closed_by,
                     'closure_reason' => $isEarlySettlement ? null : $loan->closure_reason,
                 ]);
+
+                if ($scheduleSnapshot) {
+                    $postingService = app(JournalPostingService::class);
+                    foreach ($scheduleSnapshot['created_schedule_ids'] as $scheduleId) {
+                        $revisedSchedule = LoanRepaymentSchedule::find($scheduleId);
+                        if (!$revisedSchedule) {
+                            continue;
+                        }
+                        $postingService->reverseLoanScheduleInterestAdjustment($revisedSchedule, $validated['reversal_reason']);
+                        $postingService->reverseLoanInterestRelease($revisedSchedule, $validated['reversal_reason']);
+                        $revisedSchedule->delete();
+                    }
+
+                    foreach ($scheduleSnapshot['old_schedules'] as $attributes) {
+                        $oldSchedule = LoanRepaymentSchedule::find($attributes['id'] ?? null);
+                        if (!$oldSchedule) {
+                            $oldSchedule = new LoanRepaymentSchedule();
+                        }
+                        $oldSchedule->forceFill($attributes);
+                        $oldSchedule->save();
+                    }
+
+                    $loan->update($scheduleSnapshot['loan_before']);
+                }
 
                 // Reversing the payment that cleared a loan restores the guarantees.
                 if ($status !== 'fully_paid') {

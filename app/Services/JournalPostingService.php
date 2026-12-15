@@ -614,6 +614,98 @@ class JournalPostingService
         });
     }
 
+    /** Apply a deferred schedule forecast correction on its installment due date. */
+    public function postLoanScheduleInterestAdjustment(LoanRepaymentSchedule $schedule, string $asOf): ?JournalEntry
+    {
+        return DB::transaction(function () use ($schedule, $asOf) {
+            $schedule = LoanRepaymentSchedule::whereKey($schedule->id)->lockForUpdate()->firstOrFail();
+            if ($schedule->interest_adjustment_posted_on) {
+                return null;
+            }
+
+            $loan = Loan::with('loanApplication.loanProduct')->findOrFail($schedule->loan_id);
+            $product = optional($loan->loanApplication)->loanProduct;
+            $delta = round((float) $schedule->interest_adjustment_amount, 2);
+            if (!$product) {
+                throw ValidationException::withMessages(['interest' => 'The loan product for this schedule adjustment could not be found.']);
+            }
+            if (abs($delta) < 0.01) {
+                $schedule->update(['interest_adjustment_posted_on' => $schedule->due_date]);
+                return null;
+            }
+
+            $receivable = $product->interest_receivable_account_id;
+            $offset = $loan->interest_deferred
+                ? $product->unearned_interest_account_id
+                : $product->interest_income_account_id;
+            if (!$receivable || !$offset) {
+                throw ValidationException::withMessages(['interest' => 'Configure the interest receivable and the applicable unearned interest or income account before releasing the schedule adjustment.']);
+            }
+
+            $due = \Carbon\Carbon::parse($schedule->due_date)->toDateString();
+            $date = $this->openPeriodExists($due) ? $due : $asOf;
+            $amount = abs($delta);
+            $lines = $delta < 0
+                ? [
+                    ['account' => $offset, 'debit' => $amount, 'description' => 'Reverse excess interest forecast'],
+                    ['account' => $receivable, 'credit' => $amount, 'description' => 'Reduce interest receivable to revised schedule'],
+                ]
+                : [
+                    ['account' => $receivable, 'debit' => $amount, 'description' => 'Increase interest receivable to revised schedule'],
+                    ['account' => $offset, 'credit' => $amount, 'description' => 'Recognize revised interest forecast'],
+                ];
+
+            $entry = $this->postEntry([
+                'posting_key' => 'loan_interest_adjustment:' . $schedule->id . ':due',
+                'event_type' => 'loan_interest_schedule_adjustment',
+                'source' => $schedule,
+                'transaction_date' => $date,
+                'posting_date' => $date,
+                'reference_number' => $loan->loan_number . '/' . $schedule->installment_number,
+                'description' => 'Revised interest forecast adjustment for installment ' . $schedule->installment_number . ' of loan ' . $loan->loan_number,
+                'created_by' => $loan->disbursed_by,
+                'member_id' => $loan->member_id,
+                'loan_id' => $loan->id,
+            ], $lines);
+
+            $schedule->update(['interest_adjustment_posted_on' => $due]);
+
+            return $entry;
+        });
+    }
+
+    public function reverseLoanScheduleInterestAdjustment(LoanRepaymentSchedule $schedule, string $reason): ?JournalEntry
+    {
+        return $this->reverseEntry(
+            'loan_interest_adjustment:' . $schedule->id . ':due',
+            'loan_interest_adjustment:' . $schedule->id . ':reversed',
+            'loan_interest_schedule_adjustment_reversal',
+            $schedule,
+            $reason,
+            'schedule interest adjustment ' . $schedule->id
+        );
+    }
+
+    public function reverseLoanInterestRelease(LoanRepaymentSchedule $schedule, string $reason): ?JournalEntry
+    {
+        return $this->reverseEntry(
+            'loan_interest:' . $schedule->id . ':released',
+            'loan_interest:' . $schedule->id . ':released_reversed',
+            'loan_interest_release_reversal',
+            $schedule,
+            $reason,
+            'interest release for schedule ' . $schedule->id
+        );
+    }
+
+    private function openPeriodExists(string $date): bool
+    {
+        return AccountingPeriod::where('status', 'open')
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date)
+            ->exists();
+    }
+
     /** Reconcile replaced forecast interest and book new interest on a restructure. */
     public function postLoanRestructureInterest(
         LoanRestructure $restructure,
