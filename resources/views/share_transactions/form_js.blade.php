@@ -39,7 +39,7 @@ $(document).ready(function () {
         if (creditTypes.includes(type)) {
             $('#direction').val('credit');
             $('#directionWrapper').hide();
-        } else if (debitTypes.includes(type)) {
+        } else if (debitTypes.includes(type) || type === 'transfer') {
             $('#direction').val('debit');
             $('#directionWrapper').hide();
         } else {
@@ -48,6 +48,17 @@ $(document).ready(function () {
         }
 
         calculateTransaction();
+    }
+
+    function toggleTransferRecipient() {
+        const isTransfer = $('#transaction_type').val() === 'transfer';
+        $('#transferRecipientWrapper').toggleClass('d-none', !isTransfer);
+        $('#destination_share_account_id').prop('required', isTransfer);
+        $('#payment_method').closest('.col-md-6').toggleClass('d-none', isTransfer);
+        $('#receipt_number').closest('.col-md-6').toggleClass('d-none', isTransfer);
+        $('#payment_method').prop('disabled', isTransfer);
+        if (isTransfer) $('#payment_method').val('internal_transfer');
+        if (!isTransfer) $('#destination_share_account_id').val(null).trigger('change');
     }
 
     function calculateTransaction() {
@@ -94,6 +105,7 @@ $(document).ready(function () {
 
     bindSelect2ValueChange($('#share_account_id'), updateAccountSnapshot);
     $('#transaction_type').on('change', updateDirection);
+    $('#transaction_type').on('change', toggleTransferRecipient);
     $('#direction, #units').on('change input', calculateTransaction);
 
     $('#shareTransactionForm').on('submit', function (e) {
@@ -102,6 +114,20 @@ $(document).ready(function () {
         const units = parseInt($('#units').val()) || 0;
         const direction = $('#direction').val();
         const currentUnits = parseInt(option.data('running-units')) || 0;
+
+        if ($('#transaction_type').val() === 'transfer') {
+            const recipient = $('#destination_share_account_id option:selected');
+            if (!recipient.val() || recipient.val() === $('#share_account_id').val()) {
+                e.preventDefault();
+                alert('Select a different recipient share account.');
+                return false;
+            }
+            if (String(recipient.data('share-product-id')) !== String(option.data('share-product-id'))) {
+                e.preventDefault();
+                alert('Source and recipient accounts must use the same share product.');
+                return false;
+            }
+        }
 
         if (status !== 'active') {
             e.preventDefault();
@@ -130,6 +156,7 @@ $(document).ready(function () {
 
     updateAccountSnapshot();
     updateDirection();
+    toggleTransferRecipient();
 
 });
 </script>

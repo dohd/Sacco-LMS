@@ -161,6 +161,7 @@ class SelectOptionsController extends Controller
 
             case 'share-accounts':
                 $query = ShareAccount::with(['member', 'shareProduct']);
+                if ($request->boolean('active')) $query->where('status', 'active');
                 if ($id) $query->whereKey($id);
                 elseif ($term !== '') $query->where(fn ($q) => $q->where('account_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "{$term}%")->orWhere('import_membership_number', 'like', "{$term}%")));
                 $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(function ($a) {
@@ -173,6 +174,7 @@ class SelectOptionsController extends Controller
                         'member' => optional($a->member)->full_name,
                         'account_number' => $a->account_number,
                         'unit_value' => optional($a->shareProduct)->unit_value,
+                        'share_product_id' => $a->share_product_id,
                         'running_units' => $a->total_units,
                         'running_balance' => $a->share_balance,
                         'status' => $a->status,

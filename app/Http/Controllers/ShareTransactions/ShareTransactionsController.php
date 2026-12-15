@@ -73,7 +73,8 @@ class ShareTransactionsController extends Controller
     {
         $validated = $request->validate([
             'share_account_id' => ['required', 'integer', 'exists:share_accounts,id'],
-            'transaction_type' => ['required', 'in:purchase,transfer_in,transfer_out,redemption,bonus_issue,adjustment'],
+            'transaction_type' => ['required', 'in:purchase,transfer,redemption,bonus_issue,adjustment'],
+            'destination_share_account_id' => ['required_if:transaction_type,transfer', 'nullable', 'integer', 'different:share_account_id', 'exists:share_accounts,id'],
             'direction' => ['nullable', 'in:credit,debit'],
             'units' => ['required', 'integer', 'min:1'],
             'transaction_date' => ['required', 'date'],
@@ -86,7 +87,15 @@ class ShareTransactionsController extends Controller
 
         try {
             $transaction = DB::transaction(function () use ($validated) {
-                $account = ShareAccount::whereKey($validated['share_account_id'])->lockForUpdate()->first();
+                $type = $validated['transaction_type'];
+                $lockedAccounts = null;
+                if ($type === 'transfer') {
+                    $lockedAccounts = ShareAccount::whereIn('id', [$validated['share_account_id'], $validated['destination_share_account_id']])
+                        ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                    $account = $lockedAccounts->get($validated['share_account_id']);
+                } else {
+                    $account = ShareAccount::whereKey($validated['share_account_id'])->lockForUpdate()->first();
+                }
 
                 if (!$account) {
                     throw ValidationException::withMessages(['share_account_id' => 'Share account not found.']);
@@ -102,7 +111,67 @@ class ShareTransactionsController extends Controller
                     throw ValidationException::withMessages(['share_account_id' => 'The share product is inactive or unavailable.']);
                 }
 
-                $type = $validated['transaction_type'];
+                if ($type === 'transfer') {
+                    $destination = $lockedAccounts->get($validated['destination_share_account_id']);
+                    if (!$destination) {
+                        throw ValidationException::withMessages(['destination_share_account_id' => 'Recipient share account not found.']);
+                    }
+                    if ($destination->status !== 'active') {
+                        throw ValidationException::withMessages(['destination_share_account_id' => "Transfers cannot be posted to a {$destination->status} share account."]);
+                    }
+                    if ((int) $destination->share_product_id !== (int) $account->share_product_id) {
+                        throw ValidationException::withMessages(['destination_share_account_id' => 'Share transfers must use accounts with the same share product.']);
+                    }
+
+                    $units = (int) $validated['units'];
+                    $unitValue = round((float) $product->unit_value, 2);
+                    $amount = round($units * $unitValue, 2);
+                    if ($units > (int) $account->total_units || round((float) $account->share_balance - $amount, 2) < (float) $account->held_amount) {
+                        throw ValidationException::withMessages(['units' => 'The source account does not have enough unheld units for this transfer.']);
+                    }
+                    if (!is_null($product->maximum_units) && (int) $destination->total_units + $units > (int) $product->maximum_units) {
+                        throw ValidationException::withMessages(['units' => 'The transfer would exceed the recipient account maximum units.']);
+                    }
+
+                    $groupId = (string) Str::uuid();
+                    $base = [
+                        'units' => $units,
+                        'unit_value' => $unitValue,
+                        'amount' => $amount,
+                        'transaction_date' => $validated['transaction_date'],
+                        'value_date' => $validated['value_date'],
+                        'payment_method' => 'internal_transfer',
+                        'payment_reference' => $validated['payment_reference'] ?? null,
+                        'status' => 'pending',
+                        'recorded_by' => Auth::id(),
+                        'transfer_group_id' => $groupId,
+                        'description' => $validated['description'] ?? 'Internal share transfer',
+                    ];
+
+                    ShareTransaction::create($base + [
+                        'share_account_id' => $account->id,
+                        'transaction_number' => $this->generateShareTransactionNumber(),
+                        'transaction_type' => 'transfer_out',
+                        'direction' => 'debit',
+                        'running_units' => (int) $account->total_units - $units,
+                        'running_balance' => round((float) $account->share_balance - $amount, 2),
+                        'receipt_number' => null,
+                    ]);
+
+                    ShareTransaction::create($base + [
+                        'share_account_id' => $destination->id,
+                        'transaction_number' => $this->generateShareTransactionNumber(),
+                        'transaction_type' => 'transfer_in',
+                        'direction' => 'credit',
+                        'running_units' => (int) $destination->total_units + $units,
+                        'running_balance' => round((float) $destination->share_balance + $amount, 2),
+                        'receipt_number' => null,
+                    ]);
+
+                    return ShareTransaction::where('transfer_group_id', $groupId)
+                        ->where('transaction_type', 'transfer_out')->firstOrFail();
+                }
+
                 $creditTypes = ['purchase', 'transfer_in', 'bonus_issue'];
                 $debitTypes = ['transfer_out', 'redemption'];
 
@@ -181,7 +250,8 @@ class ShareTransactionsController extends Controller
             ->where('is_postable', true)
             ->where('is_control_account', false)
             ->orderBy('code')->get();
-        return view('share_transactions.view', compact('shareTransaction', 'cashAccounts', 'offsetAccounts'));
+        $transferCounterpart = $shareTransaction->transfer_group_id ? $shareTransaction->transferEntries()->first() : null;
+        return view('share_transactions.view', compact('shareTransaction', 'cashAccounts', 'offsetAccounts', 'transferCounterpart'));
     }
 
     /**
@@ -197,7 +267,8 @@ class ShareTransactionsController extends Controller
             request()->flash();
         }
 
-        return view('share_transactions.edit', compact('shareTransaction'));
+        $transferCounterpart = $shareTransaction->transfer_group_id ? $shareTransaction->transferEntries()->first() : null;
+        return view('share_transactions.edit', compact('shareTransaction', 'transferCounterpart'));
     }
 
     /**
@@ -225,13 +296,24 @@ class ShareTransactionsController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if ($shareTransaction->status !== 'pending') {
+                if ($transaction->status !== 'pending') {
                     throw ValidationException::withMessages([
                         'transaction' => 'Confirmed or reversed share transactions cannot be edited. Use the reversal workflow.'
                     ]);
                 }
 
-                $transaction->update($validated);
+                if ($transaction->transfer_group_id) {
+                    $pairData = $validated;
+                    $pairData['receipt_number'] = null;
+                    $pair = ShareTransaction::where('transfer_group_id', $transaction->transfer_group_id)
+                        ->orderBy('id')->lockForUpdate()->get();
+                    if ($pair->count() !== 2 || $pair->contains(fn ($entry) => $entry->status !== 'pending')) {
+                        throw ValidationException::withMessages(['transaction' => 'Both sides of a share transfer must still be pending to edit it.']);
+                    }
+                    ShareTransaction::where('transfer_group_id', $transaction->transfer_group_id)->update($pairData);
+                } else {
+                    $transaction->update($validated);
+                }
             });
 
             return redirect()->route('share_transactions.show', $shareTransaction->id)
@@ -281,6 +363,14 @@ class ShareTransactionsController extends Controller
                     throw ValidationException::withMessages([
                         'transaction' => 'Only pending transactions can be confirmed.'
                     ]);
+                }
+
+                if ($transaction->transfer_group_id) {
+                    $this->confirmTransferGroup($transaction);
+                    return;
+                }
+                if (in_array($transaction->transaction_type, ['transfer_in', 'transfer_out'], true)) {
+                    throw ValidationException::withMessages(['transaction' => 'This is a legacy one-sided transfer. Create a new linked Transfer instead of confirming one side.']);
                 }
 
                 $account = ShareAccount::whereKey($transaction->share_account_id)
@@ -402,6 +492,61 @@ class ShareTransactionsController extends Controller
         }
     }
 
+    private function confirmTransferGroup(ShareTransaction $transaction): void
+    {
+        $entries = ShareTransaction::where('transfer_group_id', $transaction->transfer_group_id)
+            ->orderBy('id')->lockForUpdate()->get();
+        $out = $entries->firstWhere('transaction_type', 'transfer_out');
+        $in = $entries->firstWhere('transaction_type', 'transfer_in');
+        if ($entries->count() !== 2 || !$out || !$in || $out->status !== 'pending' || $in->status !== 'pending'
+            || (int) $out->units !== (int) $in->units
+            || abs((float) $out->unit_value - (float) $in->unit_value) > 0.001
+            || abs((float) $out->amount - (float) $in->amount) > 0.001) {
+            throw ValidationException::withMessages(['transaction' => 'The linked share transfer is incomplete or inconsistent.']);
+        }
+
+        $accounts = ShareAccount::whereIn('id', [$out->share_account_id, $in->share_account_id])
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $source = $accounts->get($out->share_account_id);
+        $recipient = $accounts->get($in->share_account_id);
+        if (!$source || !$recipient || $source->id === $recipient->id) {
+            throw ValidationException::withMessages(['transaction' => 'Both transfer accounts must exist and be different.']);
+        }
+        if ($source->status !== 'active' || $recipient->status !== 'active') {
+            throw ValidationException::withMessages(['transaction' => 'Both transfer accounts must be active at confirmation.']);
+        }
+        if ((int) $source->share_product_id !== (int) $recipient->share_product_id) {
+            throw ValidationException::withMessages(['transaction' => 'Share transfers must use accounts with the same share product.']);
+        }
+
+        $product = ShareProduct::find($source->share_product_id);
+        if (!$product || !$product->is_active) {
+            throw ValidationException::withMessages(['transaction' => 'The shared share product is inactive or unavailable.']);
+        }
+
+        $units = (int) $out->units;
+        $unitValue = round((float) $out->unit_value, 2);
+        $amount = round($units * $unitValue, 2);
+        if (abs($amount - (float) $out->amount) > 0.009) {
+            throw ValidationException::withMessages(['transaction' => 'The transfer value does not match its recorded unit value.']);
+        }
+        $sourceUnits = (int) $source->total_units - $units;
+        $sourceBalance = round((float) $source->share_balance - $amount, 2);
+        $recipientUnits = (int) $recipient->total_units + $units;
+        $recipientBalance = round((float) $recipient->share_balance + $amount, 2);
+        if ($sourceUnits < 0 || $sourceBalance < (float) $source->held_amount) {
+            throw ValidationException::withMessages(['transaction' => 'The source account no longer has enough unheld shares for this transfer.']);
+        }
+        if (!is_null($product->maximum_units) && $recipientUnits > (int) $product->maximum_units) {
+            throw ValidationException::withMessages(['transaction' => 'The transfer would exceed the recipient account maximum units.']);
+        }
+
+        $out->update(['amount' => $amount, 'running_units' => $sourceUnits, 'running_balance' => $sourceBalance, 'status' => 'confirmed', 'confirmed_by' => Auth::id(), 'confirmed_at' => now()]);
+        $in->update(['amount' => $amount, 'running_units' => $recipientUnits, 'running_balance' => $recipientBalance, 'status' => 'confirmed', 'confirmed_by' => Auth::id(), 'confirmed_at' => now()]);
+        $source->update(['total_units' => $sourceUnits, 'share_balance' => $sourceBalance, 'available_amount' => max(0, $sourceBalance - (float) $source->held_amount)]);
+        $recipient->update(['total_units' => $recipientUnits, 'share_balance' => $recipientBalance, 'available_amount' => max(0, $recipientBalance - (float) $recipient->held_amount)]);
+    }
+
     /**
      * Reverse transaction
      * */
@@ -425,6 +570,16 @@ class ShareTransactionsController extends Controller
                     throw ValidationException::withMessages([
                         'transaction' => 'Only confirmed transactions can be reversed.'
                     ]);
+                }
+
+                if ($original->transaction_type === 'reversal'
+                    && $original->reversalOf
+                    && $original->reversalOf->transfer_group_id) {
+                    throw ValidationException::withMessages(['transaction' => 'A linked transfer reversal cannot be reversed as a single side. Create a new linked transfer if a correction is required.']);
+                }
+
+                if ($original->transfer_group_id && in_array($original->transaction_type, ['transfer_out', 'transfer_in'], true)) {
+                    return $this->reverseTransferGroup($original, $validated['description']);
                 }
 
                 if (ShareTransaction::where('reversal_of_id', $original->id)->exists()) {
@@ -535,6 +690,79 @@ class ShareTransactionsController extends Controller
                 $e
             );
         }
+    }
+
+    private function reverseTransferGroup(ShareTransaction $original, string $reason): ShareTransaction
+    {
+        $entries = ShareTransaction::where('transfer_group_id', $original->transfer_group_id)
+            ->orderBy('id')->lockForUpdate()->get();
+        $out = $entries->firstWhere('transaction_type', 'transfer_out');
+        $in = $entries->firstWhere('transaction_type', 'transfer_in');
+        if ($entries->count() !== 2 || !$out || !$in || $out->status !== 'confirmed' || $in->status !== 'confirmed'
+            || (int) $out->units !== (int) $in->units
+            || abs((float) $out->unit_value - (float) $in->unit_value) > 0.001
+            || abs((float) $out->amount - (float) $in->amount) > 0.001) {
+            throw ValidationException::withMessages(['transaction' => 'The linked transfer is incomplete or has already been reversed.']);
+        }
+        foreach ($entries as $entry) {
+            if (ShareTransaction::where('reversal_of_id', $entry->id)->exists()) {
+                throw ValidationException::withMessages(['transaction' => 'This share transfer has already been reversed.']);
+            }
+        }
+
+        $accounts = ShareAccount::whereIn('id', [$out->share_account_id, $in->share_account_id])
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $source = $accounts->get($out->share_account_id);
+        $recipient = $accounts->get($in->share_account_id);
+        if (!$source || !$recipient || $source->status !== 'active' || $recipient->status !== 'active') {
+            throw ValidationException::withMessages(['transaction' => 'Both transfer accounts must be active to reverse the transfer.']);
+        }
+
+        $units = (int) $out->units;
+        $amount = round((float) $out->amount, 2);
+        $sourceUnits = (int) $source->total_units + $units;
+        $sourceBalance = round((float) $source->share_balance + $amount, 2);
+        $recipientUnits = (int) $recipient->total_units - $units;
+        $recipientBalance = round((float) $recipient->share_balance - $amount, 2);
+        $product = ShareProduct::find($source->share_product_id);
+        if (!$product || !$product->is_active || (int) $source->share_product_id !== (int) $recipient->share_product_id) {
+            throw ValidationException::withMessages(['transaction' => 'The transfer accounts no longer use the same active share product.']);
+        }
+        if (!is_null($product->maximum_units) && $sourceUnits > (int) $product->maximum_units) {
+            throw ValidationException::withMessages(['transaction' => 'Reversing the transfer would exceed the source account maximum units.']);
+        }
+        if ($recipientUnits < 0 || $recipientBalance < (float) $recipient->held_amount) {
+            throw ValidationException::withMessages(['transaction' => 'The recipient no longer has enough unheld shares to reverse this transfer.']);
+        }
+
+        $groupId = (string) Str::uuid();
+        $reverseOut = ShareTransaction::create([
+            'share_account_id' => $source->id,
+            'transaction_number' => $this->generateShareTransactionNumber(),
+            'transaction_type' => 'reversal', 'direction' => 'credit', 'units' => $units,
+            'unit_value' => $out->unit_value, 'amount' => $amount,
+            'running_units' => $sourceUnits, 'running_balance' => $sourceBalance,
+            'transaction_date' => now()->toDateString(), 'value_date' => now()->toDateString(),
+            'payment_method' => 'system', 'status' => 'confirmed', 'recorded_by' => Auth::id(),
+            'reversal_of_id' => $out->id, 'transfer_group_id' => $groupId, 'description' => $reason,
+        ]);
+        ShareTransaction::create([
+            'share_account_id' => $recipient->id,
+            'transaction_number' => $this->generateShareTransactionNumber(),
+            'transaction_type' => 'reversal', 'direction' => 'debit', 'units' => $units,
+            'unit_value' => $in->unit_value, 'amount' => $amount,
+            'running_units' => $recipientUnits, 'running_balance' => $recipientBalance,
+            'transaction_date' => now()->toDateString(), 'value_date' => now()->toDateString(),
+            'payment_method' => 'system', 'status' => 'confirmed', 'recorded_by' => Auth::id(),
+            'reversal_of_id' => $in->id, 'transfer_group_id' => $groupId, 'description' => $reason,
+        ]);
+
+        $source->update(['total_units' => $sourceUnits, 'share_balance' => $sourceBalance, 'available_amount' => max(0, $sourceBalance - (float) $source->held_amount)]);
+        $recipient->update(['total_units' => $recipientUnits, 'share_balance' => $recipientBalance, 'available_amount' => max(0, $recipientBalance - (float) $recipient->held_amount)]);
+        $out->update(['status' => 'reversed']);
+        $in->update(['status' => 'reversed']);
+
+        return $original->id === $out->id ? $reverseOut : ShareTransaction::where('reversal_of_id', $original->id)->firstOrFail();
     }
 
     public function generateShareTransactionNumber()

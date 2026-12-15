@@ -14,7 +14,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
-                @if($shareTransaction->status === 'pending' && userCan('confirm-share-transaction'))
+                @if($shareTransaction->status === 'pending' && userCan('confirm-share-transaction') && (!$shareTransaction->transfer_group_id || $shareTransaction->transaction_type === 'transfer_out'))
                     <a href="{{ route('share_transactions.edit', $shareTransaction->id) }}"
                        class="btn btn-primary">
                         <i class="fa fa-edit me-1"></i> Edit
@@ -38,7 +38,7 @@
                         </button>
                     </form>
                 @endif
-                @if($shareTransaction->status === 'confirmed' && !$shareTransaction->reversal && userCan('reverse-share-transaction'))
+                @if($shareTransaction->status === 'confirmed' && !$shareTransaction->reversal && userCan('reverse-share-transaction') && !($shareTransaction->transaction_type === 'reversal' && $shareTransaction->reversalOf && $shareTransaction->reversalOf->transfer_group_id))
                     <button type="button"
                             class="btn btn-outline-danger"
                             data-bs-toggle="modal"
@@ -155,6 +155,35 @@
                         </div>
                     </div>
                 </div>
+                @if($transferCounterpart)
+                    @php
+                        $isSourceEntry = $shareTransaction->transaction_type === 'transfer_out'
+                            || ($shareTransaction->transaction_type === 'reversal' && $shareTransaction->direction === 'credit');
+                        $transferSource = $isSourceEntry ? $shareTransaction : $transferCounterpart;
+                        $transferRecipient = $isSourceEntry ? $transferCounterpart : $shareTransaction;
+                    @endphp
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-white border-bottom py-3">
+                            <h6 class="mb-0 fw-bold"><i class="fa fa-random text-primary me-2"></i>Linked Share Transfer</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="text-muted small">Source</div>
+                                    <div class="fw-semibold">{{ optional($transferSource->shareAccount)->account_number }} - {{ optional(optional($transferSource->shareAccount)->member)->full_name }}</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="text-muted small">Recipient</div>
+                                    <div class="fw-semibold">{{ optional($transferRecipient->shareAccount)->account_number }} - {{ optional(optional($transferRecipient->shareAccount)->member)->full_name }}</div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="text-muted small">Paired transaction</div>
+                                    <a href="{{ route('share_transactions.show', $transferCounterpart->id) }}">{{ $transferCounterpart->transaction_number }}</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
                 {{-- Account Position --}}
                 <div class="card border-0 shadow-sm mb-4">
                     <div class="card-header bg-white border-bottom py-3">

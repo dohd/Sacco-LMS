@@ -1,4 +1,10 @@
 <div class="row g-4">
+    @php
+        $storedType = $shareTransaction->transaction_type ?? '';
+        $isLinkedTransfer = !empty($shareTransaction->transfer_group_id);
+        $currentType = old('transaction_type', $isLinkedTransfer ? 'transfer' : $storedType);
+        $transferCounterpartId = $transferCounterpart->share_account_id ?? '';
+    @endphp
 
     {{-- Main --}}
     <div class="col-lg-8">
@@ -26,6 +32,7 @@
                         <select name="share_account_id"
                                 id="share_account_id"
                                 class="form-select select2-ajax @error('share_account_id') is-invalid @enderror"
+                                @if(isset($shareTransaction)) disabled @endif
                                 data-ajax-url="{{ route('select_options', 'share-accounts') }}"
                                 data-selected-id="{{ old('share_account_id', $shareTransaction->share_account_id ?? '') }}"
                                 data-placeholder="Search account number or member"
@@ -49,19 +56,42 @@
                         <select name="transaction_type"
                                 id="transaction_type"
                                 class="form-select @error('transaction_type') is-invalid @enderror"
+                                @if(isset($shareTransaction)) disabled @endif
                                 required>
 
                             <option value="">Select transaction type</option>
-                            <option value="purchase" {{ old('transaction_type') === 'purchase' ? 'selected' : '' }}>Purchase</option>
-                            <option value="transfer_in" {{ old('transaction_type') === 'transfer_in' ? 'selected' : '' }}>Transfer In</option>
-                            <option value="transfer_out" {{ old('transaction_type') === 'transfer_out' ? 'selected' : '' }}>Transfer Out</option>
-                            <option value="redemption" {{ old('transaction_type') === 'redemption' ? 'selected' : '' }}>Redemption</option>
-                            <option value="bonus_issue" {{ old('transaction_type') === 'bonus_issue' ? 'selected' : '' }}>Bonus Issue</option>
-                            <option value="adjustment" {{ old('transaction_type') === 'adjustment' ? 'selected' : '' }}>Adjustment</option>
+                            <option value="purchase" {{ $currentType === 'purchase' ? 'selected' : '' }}>Purchase</option>
+                            <option value="transfer" {{ $currentType === 'transfer' ? 'selected' : '' }}>Transfer</option>
+                            @if(in_array($storedType, ['transfer_in', 'transfer_out'], true) && $currentType === $storedType)
+                                <option value="{{ $storedType }}" selected>Legacy {{ str_replace('_', ' ', $storedType) }}</option>
+                            @endif
+                            <option value="redemption" {{ $currentType === 'redemption' ? 'selected' : '' }}>Redemption</option>
+                            <option value="bonus_issue" {{ $currentType === 'bonus_issue' ? 'selected' : '' }}>Bonus Issue</option>
+                            <option value="adjustment" {{ $currentType === 'adjustment' ? 'selected' : '' }}>Adjustment</option>
                         </select>
 
                         @error('transaction_type')
                             <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 d-none" id="transferRecipientWrapper">
+                        <label for="destination_share_account_id" class="form-label">
+                            Recipient Share Account <span class="text-danger">*</span>
+                        </label>
+                        <select name="destination_share_account_id"
+                                id="destination_share_account_id"
+                                class="form-select select2-ajax"
+                                @if(isset($shareTransaction)) disabled @endif
+                                data-ajax-url="{{ route('select_options', 'share-accounts') }}"
+                                data-selected-id="{{ old('destination_share_account_id', $transferCounterpartId) }}"
+                                data-active="1"
+                                data-placeholder="Search recipient account or member">
+                            <option value="">Select recipient account</option>
+                        </select>
+                        <small class="text-muted">Recipient must use the same share product as the source account.</small>
+                        @error('destination_share_account_id')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -94,12 +124,13 @@
                         <select name="direction"
                                 id="direction"
                                 class="form-select @error('direction') is-invalid @enderror">
+                                @if(isset($shareTransaction)) disabled @endif
 
                             <option value="">Select direction</option>
-                            <option value="credit" {{ old('direction') === 'credit' ? 'selected' : '' }}>
+                            <option value="credit" {{ old('direction', $shareTransaction->direction ?? '') === 'credit' ? 'selected' : '' }}>
                                 Credit
                             </option>
-                            <option value="debit" {{ old('direction') === 'debit' ? 'selected' : '' }}>
+                            <option value="debit" {{ old('direction', $shareTransaction->direction ?? '') === 'debit' ? 'selected' : '' }}>
                                 Debit
                             </option>
 
@@ -121,8 +152,9 @@
                                id="units"
                                min="1"
                                step="1"
-                               value="{{ old('units') }}"
+                               value="{{ old('units', $shareTransaction->units ?? '') }}"
                                class="form-control @error('units') is-invalid @enderror"
+                               @if(isset($shareTransaction)) readonly @endif
                                required>
 
                         @error('units')
@@ -144,7 +176,7 @@
                                id="unit_value"
                                step="0.01"
                                min="0"
-                               value="{{ old('unit_value') }}"
+                               value="{{ old('unit_value', $shareTransaction->unit_value ?? '') }}"
                                class="form-control @error('unit_value') is-invalid @enderror"
                                readonly
                                required
@@ -241,7 +273,7 @@
 
                 <div class="row g-3">
 
-                    <div class="col-md-6">
+                    <div class="col-md-6" id="paymentMethodWrapper">
                         <label for="payment_method" class="form-label">
                             Payment Method
                         </label>
@@ -252,7 +284,7 @@
                             >
                             <option value="">Select payment method</option>
                             <option value="cash" {{ old('payment_method', 'cash') === 'cash' ? 'selected' : '' }}>Cash</option>
-                            <option value="mobile_money {{ old('payment_method', 'mobile_money') === 'mobile_money' ? 'selected' : '' }}">Mobile Money</option>
+                            <option value="mobile_money" {{ old('payment_method', 'cash') === 'mobile_money' ? 'selected' : '' }}>Mobile Money</option>
                             <option value="bank_transfer" {{ old('payment_method', 'bank_transfer') === 'bank_transfer' ? 'selected' : '' }}>Bank Transfer</option>
                             <option value="cheque" {{ old('payment_method', 'cheque') === 'cheque' ? 'selected' : '' }}>Cheque</option>
                             <option value="check_off" {{ old('payment_method', 'check_off') === 'check_off' ? 'selected' : '' }}>Check Off</option>
@@ -282,7 +314,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-6" id="receiptNumberWrapper">
                         <label for="receipt_number" class="form-label">
                             Receipt Number
                         </label>

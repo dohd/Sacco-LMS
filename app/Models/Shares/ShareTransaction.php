@@ -35,9 +35,12 @@ class ShareTransaction extends Model
      * */
     public function getActionButtonsAttribute()
     {
+        $canEdit = $this->status === 'pending'
+            && (!$this->transfer_group_id || $this->transaction_type === 'transfer_out');
+
         return $this->getButtonWrapperAttribute(
             $this->getViewButtonAttribute('share_transactions.show', 'manage-share-transaction'),
-            $this->status === 'pending' ? $this->getEditButtonAttribute('share_transactions.edit', 'confirm-share-transaction') : null,
+            $canEdit ? $this->getEditButtonAttribute('share_transactions.edit', 'confirm-share-transaction') : null,
             null,
         );
     }
@@ -58,6 +61,13 @@ class ShareTransaction extends Model
     public function reversal()
     {
         return $this->hasOne(self::class, 'reversal_of_id');
+    }
+
+    public function transferEntries()
+    {
+        return $this->hasMany(self::class, 'transfer_group_id', 'transfer_group_id')
+            ->withoutGlobalScopes()
+            ->where('id', '!=', $this->id);
     }
 
     public function recordedBy()
