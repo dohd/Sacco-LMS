@@ -31,8 +31,8 @@
                     <option value="">Select Type</option>
                     <option value="deposit" {{ old('transaction_type', @$transx->transaction_type ?? '') == 'deposit' ? 'selected' : '' }}>Deposit</option>
                     @if(userCan('confirm-savings-transaction'))
-                    <option value="transfer_in" {{ old('transaction_type', @$transx->transaction_type ?? '') == 'transfer_in' ? 'selected' : '' }}>Transfer In</option>
-                    <option value="transfer_out" {{ old('transaction_type', @$transx->transaction_type ?? '') == 'transfer_out' ? 'selected' : '' }}>Transfer Out</option>
+                    <option value="fee" {{ old('transaction_type', @$transx->transaction_type ?? '') == 'fee' ? 'selected' : '' }}>Fee</option>
+                    <option value="transfer_out" {{ old('transaction_type', @$transx->transaction_type ?? '') == 'transfer_out' ? 'selected' : '' }}>Internal Transfer</option>
                     <option value="adjustment" {{ old('transaction_type', @$transx->transaction_type ?? '') == 'adjustment' ? 'selected' : '' }}>Adjustment</option>
                     @endif
                 </select>
@@ -172,9 +172,8 @@
         </div>
 
         <div class="alert alert-light border mb-0">
-            A transfer should create two savings transactions:
-            <strong>Transfer Out</strong> on the source account and
-            <strong>Transfer In</strong> on the destination account.
+                Confirming this request creates a linked debit on the source account and credit on the destination account.
+                Both accounts must belong to the same member.
         </div>
     </div>
 </div>

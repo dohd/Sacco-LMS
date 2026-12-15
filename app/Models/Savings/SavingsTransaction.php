@@ -35,7 +35,9 @@ class SavingsTransaction extends Model
     {
         return $this->getButtonWrapperAttribute(
             $this->getViewButtonAttribute('savings_transactions.show', 'manage-savings-transaction'),
-            $this->status === 'pending' && $this->transaction_type !== 'withdrawal' ? $this->getEditButtonAttribute('savings_transactions.edit', 'create-savings-transaction') : null,
+            $this->status === 'pending' && $this->transaction_type !== 'withdrawal' && !$this->transfer_group_id && !in_array($this->transaction_type, ['transfer_in', 'transfer_out'], true)
+                ? $this->getEditButtonAttribute('savings_transactions.edit', 'create-savings-transaction')
+                : null,
             null,
         );
     }
@@ -46,6 +48,16 @@ class SavingsTransaction extends Model
     public function savingsAccount()
     {
         return $this->belongsTo(SavingsAccount::class, 'savings_account_id');
+    }
+
+    public function transferCounterpartAccount()
+    {
+        return $this->belongsTo(SavingsAccount::class, 'transfer_counterpart_account_id');
+    }
+
+    public function transferPair()
+    {
+        return $this->hasMany(self::class, 'transfer_group_id', 'transfer_group_id');
     }
 
     public function recordedBy()

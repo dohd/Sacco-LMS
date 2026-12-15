@@ -87,7 +87,8 @@ class SavingsTransactionsController extends Controller
     {
         $validated = $request->validate([
             'savings_account_id' => ['required', 'integer', 'exists:savings_accounts,id'],
-            'transaction_type' => ['required', 'in:deposit,interest,fee,transfer_in,transfer_out,adjustment'],
+            'transaction_type' => ['required', 'in:deposit,interest,fee,transfer_out,adjustment'],
+            'destination_savings_account_id' => ['required_if:transaction_type,transfer_out', 'nullable', 'integer', 'exists:savings_accounts,id'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999.99'],
             'transaction_date' => ['required', 'date'],
             'value_date' => ['required', 'date'],
@@ -106,10 +107,13 @@ class SavingsTransactionsController extends Controller
             }
 
             $transaction = DB::transaction(function () use ($validated, $request) {
-
-                $account = SavingsAccount::where('id', $validated['savings_account_id'])
-                    ->lockForUpdate()
-                    ->first();
+                $accountIds = [$validated['savings_account_id']];
+                if ($validated['transaction_type'] === 'transfer_out') {
+                    $accountIds[] = $validated['destination_savings_account_id'];
+                }
+                $lockedAccounts = SavingsAccount::whereIn('id', $accountIds)
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $account = $lockedAccounts->get($validated['savings_account_id']);
 
                 if (!$account) {
                     throw ValidationException::withMessages([
@@ -126,6 +130,23 @@ class SavingsTransactionsController extends Controller
                 if ($account->savingsProduct && $account->savingsProduct->product_type === 'fixed_deposit' &&
                     in_array($validated['transaction_type'], ['deposit', 'transfer_in'], true)) {
                     throw ValidationException::withMessages(['transaction_type' => 'Fixed deposits are funded once when the account is opened.']);
+                }
+
+                $destination = null;
+                if ($validated['transaction_type'] === 'transfer_out') {
+                    $destination = $lockedAccounts->get($validated['destination_savings_account_id']);
+                    if (!$destination || $destination->status !== 'active') {
+                        throw ValidationException::withMessages(['destination_savings_account_id' => 'Choose an active destination savings account.']);
+                    }
+                    if ((int) $destination->id === (int) $account->id) {
+                        throw ValidationException::withMessages(['destination_savings_account_id' => 'Source and destination accounts must be different.']);
+                    }
+                    if ((int) $destination->member_id !== (int) $account->member_id) {
+                        throw ValidationException::withMessages(['destination_savings_account_id' => 'Transfers are limited to savings accounts owned by the same member.']);
+                    }
+                    if (optional($destination->savingsProduct)->product_type === 'fixed_deposit') {
+                        throw ValidationException::withMessages(['destination_savings_account_id' => 'A fixed-deposit account cannot receive a transfer.']);
+                    }
                 }
 
                 if ($validated['transaction_type'] === 'adjustment') {
@@ -157,6 +178,7 @@ class SavingsTransactionsController extends Controller
                  *
                  * remain unchanged until confirmation.
                  */
+                $transferGroupId = $destination ? (string) Str::uuid() : null;
                 $transaction = SavingsTransaction::create([
                     'savings_account_id' => $account->id,
                     'transaction_number' => $this->generateSavingsTransactionNumber(),
@@ -172,7 +194,29 @@ class SavingsTransactionsController extends Controller
                     'status' => 'pending',
                     'recorded_by' => Auth::id(),
                     'description' => $validated['description'] ?? null,
+                    'transfer_group_id' => $transferGroupId,
+                    'transfer_counterpart_account_id' => $destination ? $destination->id : null,
                 ]);
+
+                if ($destination) {
+                    SavingsTransaction::create([
+                        'savings_account_id' => $destination->id,
+                        'transaction_number' => $this->generateSavingsTransactionNumber(),
+                        'transaction_type' => 'transfer_in',
+                        'direction' => 'credit',
+                        'amount' => $amount,
+                        'running_balance' => $destination->ledger_balance,
+                        'transaction_date' => $validated['transaction_date'],
+                        'value_date' => $validated['value_date'],
+                        'payment_method' => 'internal_transfer',
+                        'external_reference' => $validated['external_reference'] ?? null,
+                        'status' => 'pending',
+                        'recorded_by' => Auth::id(),
+                        'description' => $validated['description'] ?? 'Internal savings transfer',
+                        'transfer_group_id' => $transferGroupId,
+                        'transfer_counterpart_account_id' => $account->id,
+                    ]);
+                }
 
                 return $transaction;
             });
@@ -213,6 +257,18 @@ class SavingsTransactionsController extends Controller
             ],
         ]);
         try {
+            $pending = SavingsTransaction::findOrFail($id);
+            if ($pending->transfer_group_id) {
+                $transaction = $this->confirmTransferGroup($pending->transfer_group_id);
+                return redirect()
+                    ->route('savings_transactions.show', $transaction->id)
+                    ->with('success', 'Savings transfer confirmed on both accounts.');
+            }
+
+            if (in_array($pending->transaction_type, ['transfer_in', 'transfer_out'], true)) {
+                throw ValidationException::withMessages(['transaction' => 'This transfer has no linked counterpart. Create a new transfer so both accounts are posted together.']);
+            }
+
             $transaction = DB::transaction(function () use ($id, $validated) {
                 $transaction = SavingsTransaction::where('id', $id)
                     ->lockForUpdate()
@@ -576,6 +632,10 @@ class SavingsTransactionsController extends Controller
      */
     public function edit(SavingsTransaction $savingsTransaction)
     {
+        if ($savingsTransaction->transfer_group_id || in_array($savingsTransaction->transaction_type, ['transfer_in', 'transfer_out'], true)) {
+            return redirect()->route('savings_transactions.show', $savingsTransaction->id)
+                ->with('error', 'Transfer entries are linked and cannot be edited individually. Create a corrected transfer instead.');
+        }
         return view('savings_transactions.edit', compact('savingsTransaction'));
     }
 
@@ -588,6 +648,11 @@ class SavingsTransactionsController extends Controller
      */
     public function update(Request $request, SavingsTransaction $savingsTransaction)
     {
+        if ($savingsTransaction->transfer_group_id || in_array($savingsTransaction->transaction_type, ['transfer_in', 'transfer_out'], true)) {
+            return redirect()->route('savings_transactions.show', $savingsTransaction->id)
+                ->with('error', 'Transfer entries are linked and cannot be edited individually. Create a corrected transfer instead.');
+        }
+
         $validated = $request->validate([
             'transaction_type' => ['required', 'in:deposit,interest,fee,transfer_in,transfer_out,adjustment'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999.99'],
@@ -787,6 +852,95 @@ class SavingsTransactionsController extends Controller
     public function destroy($id)
     {
         //
+    }
+
+    /** Confirm both ledger sides of an internal savings transfer atomically. */
+    private function confirmTransferGroup(string $groupId): SavingsTransaction
+    {
+        return DB::transaction(function () use ($groupId) {
+            $entries = SavingsTransaction::where('transfer_group_id', $groupId)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $out = $entries->firstWhere('transaction_type', 'transfer_out');
+            $in = $entries->firstWhere('transaction_type', 'transfer_in');
+            if ($entries->count() !== 2 || !$out || !$in || $out->status !== 'pending' || $in->status !== 'pending') {
+                throw ValidationException::withMessages(['transfer' => 'Both pending entries for this transfer must exist before confirmation.']);
+            }
+            if (round((float) $out->amount, 2) !== round((float) $in->amount, 2) ||
+                (int) $out->transfer_counterpart_account_id !== (int) $in->savings_account_id ||
+                (int) $in->transfer_counterpart_account_id !== (int) $out->savings_account_id) {
+                throw ValidationException::withMessages(['transfer' => 'The linked transfer entries do not agree on their accounts or amount.']);
+            }
+
+            $accounts = SavingsAccount::whereIn('id', [$out->savings_account_id, $in->savings_account_id])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $source = $accounts->get($out->savings_account_id);
+            $destination = $accounts->get($in->savings_account_id);
+            if (!$source || !$destination || $source->status !== 'active' || $destination->status !== 'active') {
+                throw ValidationException::withMessages(['transfer' => 'Both source and destination accounts must be active.']);
+            }
+            if ((int) $source->member_id !== (int) $destination->member_id) {
+                throw ValidationException::withMessages(['transfer' => 'Transfers are limited to accounts owned by the same member.']);
+            }
+
+            $products = SavingsProduct::whereIn('id', [$source->savings_product_id, $destination->savings_product_id])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $sourceProduct = $products->get($source->savings_product_id);
+            $destinationProduct = $products->get($destination->savings_product_id);
+            if (!$sourceProduct || !$destinationProduct) {
+                throw ValidationException::withMessages(['transfer' => 'A savings product for this transfer could not be found.']);
+            }
+            if ($destinationProduct->product_type === 'fixed_deposit') {
+                throw ValidationException::withMessages(['transfer' => 'A fixed-deposit account cannot receive a transfer.']);
+            }
+
+            $amount = round((float) $out->amount, 2);
+            app(\App\Services\SavingsWithdrawalPolicy::class)
+                ->validate($sourceProduct, $out->created_at, $source, $amount);
+
+            $sourceLedger = round((float) $source->ledger_balance, 2);
+            $sourceAvailable = round($sourceLedger - (float) $source->held_balance - (float) $source->fixed_deposit_locked_principal, 2);
+            $sourceAfter = round($sourceLedger - $amount, 2);
+            $sourceAvailableAfter = round($sourceAfter - (float) $source->held_balance - (float) $source->fixed_deposit_locked_principal, 2);
+            if ($amount > $sourceAvailable || $sourceAvailableAfter < round((float) $sourceProduct->minimum_balance, 2)) {
+                throw ValidationException::withMessages(['amount' => 'The transfer would exceed available funds or reduce the source below its minimum balance.']);
+            }
+
+            $destinationAfter = round((float) $destination->ledger_balance + $amount, 2);
+            if (!is_null($destinationProduct->maximum_balance) && $destinationAfter > (float) $destinationProduct->maximum_balance) {
+                throw ValidationException::withMessages(['amount' => 'The transfer would exceed the destination product maximum balance.']);
+            }
+            $destinationAvailableAfter = round($destinationAfter - (float) $destination->held_balance - (float) $destination->fixed_deposit_locked_principal, 2);
+
+            $source->update([
+                'ledger_balance' => $sourceAfter,
+                'available_balance' => $sourceAvailableAfter,
+                'last_transaction_date' => $out->transaction_date,
+            ]);
+            $destination->update([
+                'ledger_balance' => $destinationAfter,
+                'available_balance' => $destinationAvailableAfter,
+                'last_transaction_date' => $in->transaction_date,
+            ]);
+            $out->update([
+                'running_balance' => $sourceAfter,
+                'status' => 'confirmed',
+                'confirmed_by' => Auth::id(),
+                'confirmed_at' => now(),
+            ]);
+            $in->update([
+                'running_balance' => $destinationAfter,
+                'status' => 'confirmed',
+                'confirmed_by' => Auth::id(),
+                'confirmed_at' => now(),
+            ]);
+
+            // Both member accounts use the same savings register control account,
+            // so this internal movement has no general-ledger effect.
+            return $out->fresh();
+        });
     }
 
     public function generateSavingsTransactionNumber()

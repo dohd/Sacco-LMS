@@ -278,6 +278,14 @@
                                     {{ $tranx->savingsAccount->savingsProduct->name ?? '—' }}
                                 </div>
                             </div>
+                            @if($tranx->transfer_group_id)
+                                <div class="row mb-3">
+                                    <div class="col-sm-5 text-muted">{{ $tranx->transaction_type === 'transfer_out' ? 'Destination Account' : 'Source Account' }}</div>
+                                    <div class="col-sm-7 fw-semibold">
+                                        {{ $tranx->transferCounterpartAccount->account_number ?? 'Account unavailable' }}
+                                    </div>
+                                </div>
+                            @endif
                             <div class="row mb-3">
                                 <div class="col-sm-5 text-muted">
                                     Ledger Balance

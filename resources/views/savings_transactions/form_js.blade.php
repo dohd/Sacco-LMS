@@ -20,7 +20,7 @@ $(function () {
             direction = 'credit';
         }
 
-        if (['withdrawal', 'transfer_out'].includes(type)) {
+        if (['withdrawal', 'fee', 'transfer_out'].includes(type)) {
             direction = 'debit';
         }
 
@@ -82,7 +82,7 @@ $(function () {
             return false;
         }
 
-        if (['transfer_in', 'transfer_out'].includes(type) && !$('#destination_savings_account_id').val()) {
+        if (type === 'transfer_out' && !$('#destination_savings_account_id').val()) {
             alert('Please select the destination savings account.');
             return false;
         }
