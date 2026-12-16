@@ -111,6 +111,7 @@ Route::group(['middleware' => ['auth', 'member.credentials']], function() {
 
     Route::get('loan_guarantors', [\App\Http\Controllers\LoanGuarantors\LoanGuarantorsController::class, 'index'])->name('loan_guarantors.index');
     Route::patch('loan_applications/{application}/approve', [LoanApplicationsController::class, 'approve'])->name('loan_applications.approve');
+    Route::get('loan_applications/top-up-quote', [LoanApplicationsController::class, 'topUpQuote'])->name('loan_applications.top_up_quote');
     Route::patch('loan_applications/{application}/workflow', [LoanApplicationsController::class, 'workflow'])->name('loan_applications.workflow');
     Route::patch('loan_applications/{application}/guarantors/{guarantor}/consent', [LoanApplicationsController::class, 'recordGuarantorConsent'])->name('loan_applications.guarantor_consent');
     Route::post('loan_applications/{application}/guarantors/{guarantor}/replace', [LoanApplicationsController::class, 'replaceGuarantor'])->name('loan_applications.guarantor_replace');

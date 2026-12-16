@@ -77,7 +77,9 @@
                                     data-processing-fee="{{ $product->processing_fee_percentage }}"
                                     data-insurance-fee="{{ $product->insurance_fee_percentage }}"
                                     data-grace-days="{{ $product->grace_period_days }}"
-                                    {{ old('loan_product_id') == $product->id ? 'selected' : '' }}>
+                                    data-allows-top-up="{{ $product->allows_top_up ? 1 : 0 }}"
+                                    data-minimum-repaid="{{ $product->minimum_repaid_percentage_for_top_up ?? 0 }}"
+                                    {{ old('loan_product_id', isset($application) ? $application->loan_product_id : '') == $product->id ? 'selected' : '' }}>
                                     {{ $product->code }} - {{ $product->name }}
                                 </option>
                             @endforeach
@@ -106,6 +108,31 @@
                             <small class="text-muted d-block">Guarantor Requirement</small>
                             <strong id="ruleGuarantors">-</strong>
                         </div>
+                    </div>
+                </div>
+
+                <div class="row d-none" id="topUpSection">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Existing Loan to Replace</label>
+                        <select name="top_up_loan_id" id="top_up_loan_id" class="form-select select2-ajax"
+                                data-ajax-url="{{ route('select_options', 'loans') }}"
+                                data-member-select="#member_id"
+                                data-member-id="{{ old('member_id', isset($application) ? $application->member_id : ($currentMember->id ?? '')) }}"
+                                data-top-up-select="1"
+                                data-minimum-repaid-percentage="{{ optional($loanProducts->firstWhere('id', old('loan_product_id', isset($application) ? $application->loan_product_id : null)))->minimum_repaid_percentage_for_top_up ?? 0 }}"
+                                data-selected-id="{{ old('top_up_loan_id', isset($application) ? $application->top_up_loan_id : '') }}"
+                                data-placeholder="Search this member's active loans">
+                            <option value="">New loan (no top-up)</option>
+                        </select>
+                        @error('top_up_loan_id')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">The approved amount is the total replacement loan. The existing payoff is deducted from the cash payout.</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Estimated Net Payout</label>
+                        <input type="text" id="top_up_net_payout" class="form-control bg-light" readonly value="Select an existing loan to preview.">
+                        <div id="topUpQuoteMessage" class="form-text"></div>
                     </div>
                 </div>
 
@@ -890,6 +917,52 @@ $(function () {
         return $('#loan_product_id option:selected');
     }
 
+    function updateTopUpOptions() {
+        const product = selectedProduct();
+        const allowed = product.val() && parseInt(product.data('allows-top-up')) === 1;
+        const $loan = $('#top_up_loan_id');
+        $('#topUpSection').toggleClass('d-none', !allowed);
+        $loan.data('minimum-repaid-percentage', allowed ? (parseFloat(product.data('minimum-repaid')) || 0) : 0);
+        if (!allowed) {
+            $loan.val(null).trigger('change');
+            $('#top_up_net_payout').val('Top-up is not enabled for this product.');
+            $('#topUpQuoteMessage').text('');
+        } else {
+            refreshTopUpQuote();
+        }
+    }
+
+    function refreshTopUpQuote() {
+        const loanId = $('#top_up_loan_id').val();
+        const amount = parseFloat($('#amount_requested').val()) || 0;
+        if (!loanId) {
+            $('#top_up_net_payout').val('Select an existing loan to preview.');
+            $('#topUpQuoteMessage').text('');
+            const memberOutstanding = parseFloat($('#member_id option:selected').data('outstanding')) || 0;
+            $('#outstanding_loan_balance').val(memberOutstanding.toFixed(2));
+            return;
+        }
+
+        $.getJSON("{{ route('loan_applications.top_up_quote') }}", {
+            loan_id: loanId,
+            member_id: $('#member_id').val(),
+            payment_date: "{{ today()->toDateString() }}",
+        }).done(function (response) {
+            const quote = response.quote || {};
+            const net = amount - (parseFloat(quote.settlement_amount) || 0);
+            $('#top_up_net_payout').val(net > 0 ? money(net) : 'Approved amount must exceed payoff');
+            $('#outstanding_loan_balance').val(Number(quote.settlement_amount || 0).toFixed(2));
+            $('#topUpQuoteMessage').text(
+                'Estimated payoff ' + money(quote.settlement_amount) +
+                ' (principal ' + money(quote.principal) + ', interest ' + money(quote.interest_due) +
+                ', fees ' + money(quote.fees) + ', penalties ' + money(quote.penalties) + ').'
+            );
+        }).fail(function (xhr) {
+            $('#top_up_net_payout').val('Payoff quote unavailable');
+            $('#topUpQuoteMessage').text(xhr.responseJSON?.message || 'Select an eligible loan and try again.');
+        });
+    }
+
     function loadMemberFinancials() {
         const option = $('#member_id option:selected');
 
@@ -1219,13 +1292,21 @@ $(function () {
     $(document).on('input', '.security-value', calculateSecurity);
 
     bindSelect2ValueChange($('#member_id'), loadMemberFinancials);
+    bindSelect2ValueChange($('#member_id'), function () {
+        $('#top_up_loan_id').data('member-id', $('#member_id').val() || '');
+        $('#top_up_loan_id').val(null).trigger('change');
+    });
+    bindSelect2ValueChange($('#top_up_loan_id'), refreshTopUpQuote);
 
-    $('#loan_product_id').on('change', showProductRules);
-
+    $('#loan_product_id').on('change', function () {
+        showProductRules();
+        updateTopUpOptions();
+    });
     $('#amount_requested, #repayment_period_months').on('input', function () {
         calculateInstallment();
         calculateGuarantorCoverage();
         checkEligibility();
+        refreshTopUpQuote();
     });
 
     $('#employment_type').on('change', toggleEmploymentFields);
@@ -1309,6 +1390,7 @@ $(function () {
 
     renumberRows();
     loadMemberFinancials();
+    updateTopUpOptions();
     showProductRules();
     toggleEmploymentFields();
     calculateSecurity();

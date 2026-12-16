@@ -57,13 +57,21 @@ class LoanDisbursementsController extends Controller
     public function edit(LoanDisbursement $loanDisbursement)
     {
         $this->requireState($loanDisbursement, ['approved']);
+        $topUpQuote = null;
+        if ($loanDisbursement->loanApplication && $loanDisbursement->loanApplication->top_up_loan_id) {
+            $oldLoan = Loan::findOrFail($loanDisbursement->loanApplication->top_up_loan_id);
+            $topUpQuote = app(\App\Services\LoanTopUpService::class)->quote(
+                $oldLoan, Carbon::parse($loanDisbursement->disbursement_date)->toDateString()
+            );
+            $topUpQuote['net_disbursement'] = round((float) $loanDisbursement->gross_amount - $topUpQuote['settlement_amount'], 2);
+        }
         $depositAccounts = ChartOfAccount::where('account_type', 'asset')
             ->where('is_active', true)
             ->where('is_postable', true)
             ->where('is_control_account', false)
             ->orderBy('code')
             ->get();
-        return view('loan_disbursements.edit', compact('loanDisbursement', 'depositAccounts'));
+        return view('loan_disbursements.edit', compact('loanDisbursement', 'depositAccounts', 'topUpQuote'));
     }
 
     public function update(Request $request, LoanDisbursement $loanDisbursement)
@@ -97,6 +105,18 @@ class LoanDisbursementsController extends Controller
         DB::transaction(function () use ($loanDisbursement, $validated) {
             $record = LoanDisbursement::whereKey($loanDisbursement->id)->lockForUpdate()->firstOrFail();
             $this->requireState($record, ['approved']);
+            if ($record->loanApplication && $record->loanApplication->top_up_loan_id) {
+                $oldLoan = Loan::whereKey($record->loanApplication->top_up_loan_id)->lockForUpdate()->firstOrFail();
+                $quote = app(\App\Services\LoanTopUpService::class)->quote(
+                    $oldLoan, Carbon::parse($validated['disbursement_date'])->toDateString()
+                );
+                $net = round((float) $record->gross_amount - $quote['settlement_amount'], 2);
+                if ($net <= 0) {
+                    throw ValidationException::withMessages(['disbursement_date' => 'The existing loan payoff is equal to or greater than the replacement loan amount.']);
+                }
+                $validated['top_up_payoff_amount'] = $quote['settlement_amount'];
+                $validated['net_amount'] = $net;
+            }
             if ($validated['disbursement_method'] === 'account_credit') {
                 $validated['disbursement_account_id'] = null;
             }
@@ -124,6 +144,10 @@ class LoanDisbursementsController extends Controller
                 if ((float) $loan->amount_disbursed > 0) {
                     throw ValidationException::withMessages(['disbursement' => 'This loan already has a posted disbursement.']);
                 }
+                $isTopUp = (bool) optional($record->loanApplication)->top_up_loan_id;
+                if ($isTopUp) {
+                    app(\App\Services\LoanTopUpService::class)->settleForDisbursement($record);
+                }
                 $firstDueDate = Carbon::parse($record->disbursement_date)->addMonthNoOverflow();
                 $schedules = LoanRepaymentSchedule::where('loan_id', $loan->id)
                     ->orderBy('installment_number')
@@ -144,7 +168,11 @@ class LoanDisbursementsController extends Controller
             $record->update(['status' => $status, 'processed_by' => auth()->id(), 'processed_at' => now()]);
             if ($status === 'processed') {
                 // Post the payout to the general ledger; any failure rolls back the disbursement.
-                app(JournalPostingService::class)->postLoanDisbursement($record->fresh());
+                if (optional($record->loanApplication)->top_up_loan_id) {
+                    app(JournalPostingService::class)->postLoanTopUpDisbursement($record->fresh());
+                } else {
+                    app(JournalPostingService::class)->postLoanDisbursement($record->fresh());
+                }
             }
         });
         return back()->with('success', 'Disbursement processing updated.');
@@ -157,6 +185,9 @@ class LoanDisbursementsController extends Controller
             $record = LoanDisbursement::whereKey($id)->lockForUpdate()->firstOrFail();
             $this->requireState($record, ['processed']);
             $loan = Loan::whereKey($record->loan_id)->lockForUpdate()->firstOrFail();
+            if (optional($record->loanApplication)->top_up_loan_id) {
+                throw ValidationException::withMessages(['disbursement' => 'A processed replacement loan cannot be reversed through the standard disbursement reversal. Contact an administrator to reverse the replacement and its payoff together.']);
+            }
             if (LoanRepayment::where('loan_id', $loan->id)->whereIn('status', ['pending', 'confirmed'])->exists()) {
                 throw ValidationException::withMessages(['disbursement' => 'Resolve repayments before reversing this disbursement.']);
             }

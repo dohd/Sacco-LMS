@@ -95,6 +95,17 @@
                                 KES {{ number_format($application->amount_requested, 2) }}
                             </strong>
                         </div>
+                        @if($application->topUpLoan)
+                            <div class="col-12 mb-3">
+                                <div class="alert alert-info mb-0">
+                                    <strong>Replacement loan:</strong>
+                                    {{ $application->topUpLoan->loan_number }} will be paid off.
+                                    Current estimated payoff: KES {{ number_format($topUpQuote['settlement_amount'] ?? 0, 2) }}.
+                                    At the requested amount, estimated net payout is KES {{ number_format(max(0, (float) $application->amount_requested - (float) ($topUpQuote['settlement_amount'] ?? 0)), 2) }}.
+                                    The payoff and net payout are refreshed using the disbursement date before processing.
+                                </div>
+                            </div>
+                        @endif
                         <div class="col-md-4 mb-3">
                             <small class="text-muted d-block">
                                 Repayment Period
@@ -1153,6 +1164,13 @@
                                    required>
                         </div>
                     </div>
+                    @if($application->topUpLoan)
+                        <div class="alert alert-info">
+                            Existing loan {{ $application->topUpLoan->loan_number }} will be settled from the approved replacement amount.
+                            Current estimated payoff: KES {{ number_format($topUpQuote['settlement_amount'] ?? 0, 2) }};
+                            estimated payout at the requested amount: KES {{ number_format(max(0, (float) $application->amount_requested - (float) ($topUpQuote['settlement_amount'] ?? 0)), 2) }}.
+                        </div>
+                    @endif
                     <div class="mb-3">
                         <label class="form-label">
                             Repayment Period

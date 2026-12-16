@@ -471,6 +471,11 @@ class LoanRepaymentsController extends Controller
                         'repayment' => 'This overpayment changed the remaining schedule. Reverse later confirmed repayments first, then reverse this repayment.',
                     ]);
                 }
+                if ($repayment->payment_method === 'refinance') {
+                    throw ValidationException::withMessages([
+                        'repayment' => 'A replacement-loan payoff must be reversed together with its replacement disbursement.',
+                    ]);
+                }
                 if ($scheduleSnapshot && LoanRepaymentAllocation::whereIn(
                     'loan_repayment_schedule_id',
                     $scheduleSnapshot['created_schedule_ids']

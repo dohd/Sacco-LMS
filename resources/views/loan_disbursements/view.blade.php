@@ -115,6 +115,16 @@
 
         </div>
 
+        @if(optional($loanDisbursement->loanApplication)->top_up_loan_id)
+            <div class="alert alert-info mb-4">
+                <strong>Replacement loan:</strong>
+                Existing loan {{ optional(optional($loanDisbursement->loanApplication)->topUpLoan)->loan_number ?? '#' . $loanDisbursement->loanApplication->top_up_loan_id }}
+                payoff KES {{ number_format($loanDisbursement->top_up_payoff_amount ?? 0, 2) }};
+                replacement gross KES {{ number_format($loanDisbursement->gross_amount, 2) }};
+                net payout KES {{ number_format($loanDisbursement->net_amount, 2) }}.
+            </div>
+        @endif
+
 
         <div class="row g-4">
 

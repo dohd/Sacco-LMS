@@ -542,55 +542,31 @@
 
     </div>
 
+    <div class="card shadow-sm">
+        <div class="card-body">
+            {{-- Actions --}}
+            <div class="d-flex justify-content-end gap-2 m-2">
 
-    {{-- =========================================================
-         CONFIRMATION NOTICE
-    ========================================================== --}}
-    <div class="alert alert-info mb-4">
+                <a href="{{ $isEdit
+                    ? route('loan_repayments.show', $loanRepayment->id)
+                    : route('loan_repayments.index') }}"
+                   class="btn btn-light">
+                    Cancel
+                </a>
 
-        <div class="d-flex">
+                <button type="submit"
+                        class="btn btn-primary"
+                        id="saveBtn">
 
-            <div class="me-3">
-                <i class="fa fa-info-circle fa-lg"></i>
+                    <i class="fa fa-save"></i>
+
+                    {{ $isEdit
+                        ? 'Update Repayment'
+                        : 'Save as Pending' }}
+
+                </button>
+
             </div>
-
-            <div>
-                <strong>Repayment workflow</strong>
-
-                <div class="small mt-1">
-                    Saving this repayment will keep it
-                    <strong>Pending</strong>.
-                    No loan or repayment schedule balances will
-                    change until the repayment is confirmed.
-                </div>
-            </div>
-
         </div>
-
-    </div>
-
-
-    {{-- Actions --}}
-    <div class="d-flex justify-content-end gap-2 mb-5">
-
-        <a href="{{ $isEdit
-            ? route('loan_repayments.show', $loanRepayment->id)
-            : route('loan_repayments.index') }}"
-           class="btn btn-light">
-            Cancel
-        </a>
-
-        <button type="submit"
-                class="btn btn-primary"
-                id="saveBtn">
-
-            <i class="fa fa-save"></i>
-
-            {{ $isEdit
-                ? 'Update Repayment'
-                : 'Save as Pending' }}
-
-        </button>
-
     </div>
 @endif

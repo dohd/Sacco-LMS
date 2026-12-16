@@ -53,6 +53,11 @@ class LoanDisbursement extends Model
         return $this->belongsTo(Loan::class);
     }
 
+    public function topUpRepayment()
+    {
+        return $this->belongsTo(LoanRepayment::class, 'top_up_repayment_id');
+    }
+
     public function approvedBy()
     {
         return $this->belongsTo(User::class, 'approved_by');

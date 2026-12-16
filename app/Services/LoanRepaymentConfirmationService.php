@@ -70,7 +70,7 @@ class LoanRepaymentConfirmationService
         ]);
 
         $isEarlySettlement = (bool) $repayment->is_early_settlement;
-        if ($isEarlySettlement && !$post) {
+        if ($isEarlySettlement && !$post && $repayment->payment_method !== 'refinance') {
             throw ValidationException::withMessages([
                 'repayment' => 'Early settlements require the normal ledger-posting workflow.',
             ]);

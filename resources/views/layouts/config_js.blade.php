@@ -84,6 +84,11 @@ function initializeSelect2($select) {
                 source_account_id: $select.data('source-account-select')
                     ? $($select.data('source-account-select')).val() || ''
                     : '',
+                member_id: $select.data('member-select')
+                    ? $($select.data('member-select')).val() || $select.data('member-id') || ''
+                    : $select.data('member-id') || '',
+                top_up: $select.data('top-up-select') || '',
+                minimum_repaid_percentage: $select.data('minimum-repaid-percentage') || '',
             }),
             processResults: response => response,
             cache: true,
@@ -93,7 +98,19 @@ function initializeSelect2($select) {
     $select.css('width', '100%').select2(options);
 
     if (ajaxUrl && $select.data('selected-id') && !$select.val()) {
-        $.getJSON(ajaxUrl, {id: $select.data('selected-id'), active: $select.data('active') || ''}).done(response => {
+        const selectedParams = {
+            id: $select.data('selected-id'),
+            active: $select.data('active') || '',
+            source_account_id: $select.data('source-account-select')
+                ? $($select.data('source-account-select')).val() || ''
+                : '',
+            member_id: $select.data('member-select')
+                ? $($select.data('member-select')).val() || $select.data('member-id') || ''
+                : $select.data('member-id') || '',
+            top_up: $select.data('top-up-select') || '',
+            minimum_repaid_percentage: $select.data('minimum-repaid-percentage') || '',
+        };
+        $.getJSON(ajaxUrl, selectedParams).done(response => {
             const option = response.results && response.results[0];
             if (!option) return;
             const selected = new Option(option.text, option.id, true, true);

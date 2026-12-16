@@ -165,7 +165,7 @@ class LoanProductsController extends Controller
                 }
             }
 
-            if ($allowsTopUp && empty($validated['minimum_repaid_percentage_for_top_up'])) {
+            if ($allowsTopUp && !isset($validated['minimum_repaid_percentage_for_top_up'])) {
                 throw ValidationException::withMessages([
                     'minimum_repaid_percentage_for_top_up' => 'Specify the minimum repaid percentage required for a top-up.',
                 ]);
@@ -400,7 +400,7 @@ class LoanProductsController extends Controller
                 }
             }
 
-            if ($allowsTopUp && empty($validated['minimum_repaid_percentage_for_top_up'])) {
+            if ($allowsTopUp && !isset($validated['minimum_repaid_percentage_for_top_up'])) {
                 throw ValidationException::withMessages([
                     'minimum_repaid_percentage_for_top_up' => 'Specify the minimum repaid percentage required for a top-up.',
                 ]);

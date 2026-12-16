@@ -1,5 +1,13 @@
 <div class="card"><div class="card-body pt-3">
-    <p>Loan: {{ $loanDisbursement->loan->loan_number }} | Approved payout: {{ number_format($loanDisbursement->net_amount, 2) }}</p>
+    <p>Loan: {{ $loanDisbursement->loan->loan_number }} | Approved payout: {{ number_format($topUpQuote['net_disbursement'] ?? $loanDisbursement->net_amount, 2) }}</p>
+    @if($topUpQuote)
+        <div class="alert alert-info">
+            Replacement loan: gross KES {{ number_format($loanDisbursement->gross_amount, 2) }};
+            existing loan payoff KES {{ number_format($topUpQuote['settlement_amount'], 2) }};
+            net payout KES {{ number_format($topUpQuote['net_disbursement'], 2) }}.
+            Saving the payment date refreshes the payoff quote. Confirm this net payout before paying.
+        </div>
+    @endif
     <label>Payment method</label>
     <select name="disbursement_method" class="form-select" required>
         @foreach(['account_credit', 'cash', 'bank_transfer', 'mobile_money', 'cheque'] as $method)

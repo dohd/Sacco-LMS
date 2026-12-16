@@ -14,6 +14,7 @@ use App\Models\LoanApplications\LoanRepaymentSchedule;
 use App\Models\Memberships\Member;
 use App\Services\LoanAmortizationService;
 use App\Services\LoanGuarantorService;
+use App\Services\LoanTopUpService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -76,6 +77,27 @@ class LoanApplicationsController extends Controller
         return view('loan_applications.create', compact('applicationNumber', 'currentMember', 'loanProducts'));
     }
 
+    public function topUpQuote(Request $request)
+    {
+        $data = $request->validate([
+            'loan_id' => ['required', 'integer', 'exists:loans,id'],
+            'payment_date' => ['nullable', 'date'],
+        ]);
+        $currentMember = $this->currentMember();
+        if (!$currentMember) {
+            $this->requireSaccoPermission('manage-loan-applications');
+            $memberId = (int) $request->input('member_id');
+            abort_unless($memberId > 0, 422, 'Select a member first.');
+        } else {
+            $memberId = (int) $currentMember->id;
+        }
+        $loan = Loan::findOrFail($data['loan_id']);
+        abort_unless((int) $loan->member_id === $memberId, 403);
+        $quote = app(LoanTopUpService::class)->quote($loan, $data['payment_date'] ?? today()->toDateString());
+
+        return response()->json(['quote' => $quote]);
+    }
+
     /**
      * Store a newly created resource in storage.
      *
@@ -94,6 +116,7 @@ class LoanApplicationsController extends Controller
 
             'member_id' => [$isDraft ? 'nullable' : 'required', 'integer', 'exists:members,id'],
             'loan_product_id' => [$isDraft ? 'nullable' : 'required', 'integer', 'exists:loan_products,id'],
+            'top_up_loan_id' => ['nullable', 'integer', 'exists:loans,id'],
 
             'amount_requested' => [$isDraft ? 'nullable' : 'required', 'numeric', 'gt:0'],
             'amount_in_words' => ['nullable', 'string'],
@@ -184,6 +207,20 @@ class LoanApplicationsController extends Controller
                 $loanProduct = empty($validated['loan_product_id']) ? null : LoanProduct::findOrFail($validated['loan_product_id']);
                 $member = empty($validated['member_id']) ? null : Member::findOrFail($validated['member_id']);
                 $validated = array_merge($validated, $this->memberFinancials($member));
+                if (!empty($validated['top_up_loan_id']) && $loanProduct && $member) {
+                    $topUpLoan = app(LoanTopUpService::class)->validateExistingLoan(
+                        (int) $validated['top_up_loan_id'], (int) $member->id, $loanProduct, $application->id
+                    );
+                    $quote = app(LoanTopUpService::class)->quote(
+                        $topUpLoan, today()->toDateString()
+                    );
+                    $validated['outstanding_loan_balance'] = $quote['settlement_amount'];
+                    if (!$isDraft && (float) $validated['amount_requested'] <= $quote['settlement_amount']) {
+                        throw ValidationException::withMessages(['amount_requested' => 'The requested replacement loan must exceed the existing loan payoff.']);
+                    }
+                } elseif (!empty($validated['top_up_loan_id'])) {
+                    throw ValidationException::withMessages(['top_up_loan_id' => 'Select a member and loan product before choosing a loan to top up.']);
+                }
                 if (!$isDraft) {
                     $this->validateEligibility($validated, $loanProduct, $application);
                 }
@@ -217,6 +254,7 @@ class LoanApplicationsController extends Controller
                 $application->fill([
                     'member_id' => $validated['member_id'] ?? null,
                     'loan_product_id' => $validated['loan_product_id'] ?? null,
+                    'top_up_loan_id' => $validated['top_up_loan_id'] ?? null,
 
                     'application_number' => $application->application_number ?: $this->generateApplicationNumber(),
                     'amount_requested' => $validated['amount_requested'] ?? 0,
@@ -301,8 +339,11 @@ class LoanApplicationsController extends Controller
         $currentMember = $this->currentMember();
         if ($currentMember) abort_unless((int) $application->member_id === (int) $currentMember->id, 403);
 
-        $application->load(['member', 'loanProduct', 'guarantors', 'securities', 'witnesses']);
-        return view('loan_applications.view', compact('application'));
+        $application->load(['member', 'loanProduct', 'topUpLoan', 'guarantors', 'securities', 'witnesses']);
+        $topUpQuote = $application->topUpLoan
+            ? app(\App\Services\LoanEarlySettlementService::class)->quote($application->topUpLoan, today()->toDateString())
+            : null;
+        return view('loan_applications.view', compact('application', 'topUpQuote'));
     }
 
     /**
@@ -455,6 +496,19 @@ class LoanApplicationsController extends Controller
                 $approvedAmount = round($validated['approved_amount'], 4);
                 $repaymentMonths = (int) $validated['repayment_period_months'];
 
+                $topUpQuote = null;
+                if ($lockedApp->top_up_loan_id) {
+                    $oldLoan = app(LoanTopUpService::class)->validateExistingLoan(
+                        (int) $lockedApp->top_up_loan_id, (int) $lockedApp->member_id, $product, $lockedApp->id
+                    );
+                    $topUpQuote = app(LoanTopUpService::class)->quote(
+                        $oldLoan, today()->toDateString()
+                    );
+                    if ($approvedAmount <= $topUpQuote['settlement_amount']) {
+                        throw ValidationException::withMessages(['approved_amount' => 'The approved replacement loan must exceed the existing loan payoff.']);
+                    }
+                }
+
                 if ($approvedAmount > $lockedApp->amount_requested) {
                     throw ValidationException::withMessages([
                         'approved_amount' => 'Approved amount cannot exceed the requested amount.',
@@ -581,7 +635,9 @@ class LoanApplicationsController extends Controller
                 /*
                  * 4a. Hold the guarantors' compulsory savings against this loan
                  */
-                app(LoanGuarantorService::class)->placeHolds($lockedApp, $loan);
+                if (!$lockedApp->top_up_loan_id) {
+                    app(LoanGuarantorService::class)->placeHolds($lockedApp, $loan);
+                }
                 $lockedApp->update([
                     'guarantor_security' => $lockedApp->guarantors()->where('status', 'held')->sum('held_amount'),
                 ]);
@@ -605,7 +661,10 @@ class LoanApplicationsController extends Controller
                     'loan_id' => $loan->id,
                     'gross_amount' => $approvedAmount,
                     'deductions_amount' => 0.0000, // Zero deductions because fees are rolled over
-                    'net_amount' => $approvedAmount,   // The borrower receives 100% of approved capital
+                    'net_amount' => $topUpQuote
+                        ? round($approvedAmount - $topUpQuote['settlement_amount'], 2)
+                        : $approvedAmount,
+                    'top_up_payoff_amount' => $topUpQuote['settlement_amount'] ?? null,
                     'disbursement_method' => 'account_credit',
                     'disbursement_date' => now(),
                     'status' => 'approved',

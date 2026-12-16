@@ -374,6 +374,94 @@ class JournalPostingService
         });
     }
 
+    /** Post a replacement loan: old receivables are refinanced and only the net is paid out. */
+    public function postLoanTopUpDisbursement(LoanDisbursement $disbursement): JournalEntry
+    {
+        return DB::transaction(function () use ($disbursement) {
+            $disbursement = LoanDisbursement::with([
+                'loan.loanApplication.loanProduct',
+                'loan.loanApplication.topUpLoan.loanApplication.loanProduct',
+                'topUpRepayment',
+            ])->whereKey($disbursement->id)->lockForUpdate()->firstOrFail();
+
+            $loan = $disbursement->loan;
+            $application = $loan->loanApplication;
+            $product = optional($application)->loanProduct;
+            $oldLoan = optional($application)->topUpLoan;
+            $oldProduct = optional(optional($oldLoan)->loanApplication)->loanProduct;
+            $repayment = $disbursement->topUpRepayment;
+            if ($disbursement->status !== 'processed' || !$loan || !$product || !$oldLoan || !$oldProduct
+                || !$repayment || $repayment->status !== 'confirmed') {
+                throw ValidationException::withMessages(['disbursement' => 'The replacement-loan payoff must be confirmed before posting the net disbursement.']);
+            }
+            if (round((float) $disbursement->gross_amount - (float) $disbursement->top_up_payoff_amount, 2)
+                !== round((float) $disbursement->net_amount, 2)) {
+                throw ValidationException::withMessages(['disbursement' => 'The top-up gross amount, payoff, and net payout do not balance.']);
+            }
+
+            $source = $disbursement->disbursement_method === 'account_credit'
+                ? $this->savingsRegisterAccount()
+                : ChartOfAccount::find($disbursement->disbursement_account_id);
+            if (!$source) {
+                throw ValidationException::withMessages(['disbursement' => 'Select a valid cash, bank, or member savings account for the net payout.']);
+            }
+
+            $lines = [
+                ['account' => $product->loan_principal_account_id, 'debit' => round((float) $disbursement->gross_amount, 2), 'description' => 'Replacement loan principal'],
+            ];
+            foreach ([
+                ['account' => $oldProduct->loan_principal_account_id, 'amount' => $repayment->principal_amount, 'label' => 'Old loan principal payoff'],
+                ['account' => $oldProduct->interest_receivable_account_id, 'amount' => $repayment->interest_amount, 'label' => 'Old loan interest payoff'],
+                ['account' => $oldProduct->fee_receivable_account_id, 'amount' => $repayment->fees_amount, 'label' => 'Old loan fees payoff'],
+                ['account' => $oldProduct->penalty_receivable_account_id, 'amount' => $repayment->penalty_amount, 'label' => 'Old loan penalty payoff'],
+            ] as $part) {
+                if (round((float) $part['amount'], 2) <= 0) continue;
+                if (!$part['account']) {
+                    throw ValidationException::withMessages(['disbursement' => 'The old loan product is missing a receivable ledger needed to clear its top-up payoff.']);
+                }
+                $lines[] = [
+                    'account' => $part['account'], 'credit' => round((float) $part['amount'], 2),
+                    'description' => $part['label'], 'loan_id' => $oldLoan->id, 'member_id' => $loan->member_id,
+                ];
+            }
+            $lines[] = ['account' => $source->id, 'credit' => round((float) $disbursement->net_amount, 2), 'description' => 'Net top-up payout'];
+
+            $interest = round((float) $loan->interest_balance, 2);
+            if ($interest > 0) {
+                $lines[] = ['account' => $product->interest_receivable_account_id, 'debit' => $interest, 'description' => 'Replacement loan interest receivable'];
+                $lines[] = $product->unearned_interest_account_id
+                    ? ['account' => $product->unearned_interest_account_id, 'credit' => $interest, 'description' => 'Unearned replacement-loan interest']
+                    : ['account' => $product->interest_income_account_id, 'credit' => $interest, 'description' => 'Replacement loan interest income'];
+            }
+            $fees = round((float) $loan->fees_due, 2);
+            if ($fees > 0) {
+                $insurance = $product->insurance_payable_account_id ? min($fees, max(0, round((float) $loan->insurance_due, 2))) : 0;
+                $lines[] = ['account' => $product->fee_receivable_account_id, 'debit' => $fees, 'description' => 'Replacement loan fees receivable'];
+                if ($insurance > 0) $lines[] = ['account' => $product->insurance_payable_account_id, 'credit' => $insurance, 'description' => 'Insurance payable'];
+                if (round($fees - $insurance, 2) > 0) $lines[] = ['account' => $product->processing_fee_income_account_id, 'credit' => round($fees - $insurance, 2), 'description' => 'Processing fee income'];
+            }
+
+            $deferInterest = $interest > 0 && $product->unearned_interest_account_id;
+            $entry = $this->postEntry([
+                'posting_key' => 'loan_top_up_disbursement:' . $disbursement->id . ':processed',
+                'event_type' => 'loan_top_up_disbursement',
+                'source' => $disbursement,
+                'transaction_date' => $disbursement->disbursement_date,
+                'posting_date' => $disbursement->value_date ?: $disbursement->disbursement_date,
+                'reference_number' => $disbursement->transaction_reference ?: $disbursement->disbursement_number,
+                'description' => 'Replacement loan disbursement ' . $disbursement->disbursement_number,
+                'created_by' => $disbursement->processed_by ?: $disbursement->approved_by,
+                'member_id' => $loan->member_id,
+                'loan_id' => $loan->id,
+            ], $lines);
+            if ($deferInterest && !$loan->interest_deferred) {
+                $loan->update(['interest_deferred' => true]);
+            }
+
+            return $entry;
+        });
+    }
+
     /** Clear future interest waived by an early settlement from receivables. */
     public function postEarlySettlementInterestWaiver(LoanRepayment $repayment, float $amount): ?JournalEntry
     {

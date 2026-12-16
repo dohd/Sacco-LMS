@@ -20,7 +20,7 @@ class SelectOptionsController extends Controller
         $permissions = [
             'members' => ['view-own-loan', 'apply-for-loan', 'review-loan', 'approve-loan', 'manage-loan-applications', 'manage-guarantors', 'manage-savings-accounts', 'create-savings-transaction', 'request-savings-withdrawal', 'manage-share-accounts', 'manage-memberships', 'manage-nominations', 'create-nomination', 'view-reports'],
             'loan-products' => ['view-own-loan', 'apply-for-loan', 'review-loan', 'approve-loan'],
-            'loans' => ['view-own-loan', 'confirm-repayment', 'review-loan'],
+            'loans' => ['view-own-loan', 'confirm-repayment', 'review-loan', 'manage-loan-applications', 'approve-loan'],
             'savings-accounts' => ['view-own-savings', 'manage-savings-accounts', 'create-savings-transaction', 'confirm-savings-transaction', 'request-savings-withdrawal', 'approve-savings-withdrawal'],
             'share-accounts' => ['view-own-shares', 'manage-share-accounts', 'confirm-share-transaction', 'manage-dividends'],
             'accounts' => ['manage-journals', 'manage-savings-accounts', 'manage-loan-products', 'manage-savings-products', 'manage-share-products', 'confirm-savings-transaction', 'approve-savings-withdrawal'],
@@ -119,6 +119,12 @@ class SelectOptionsController extends Controller
                     }], 'outstanding_amount')
                     ->whereIn('status', ['active', 'in_arrears', 'restructured']);
                 if (auth()->user()->hasRoleCode('member')) $query->where('member_id', auth()->user()->member->id);
+                elseif ($request->filled('member_id')) $query->where('member_id', $request->input('member_id'));
+                if ($request->boolean('top_up')) {
+                    $query->where('is_opening_balance', false)->where('amount_disbursed', '>', 0)->where('approved_amount', '>', 0);
+                    $minimumRepaid = max(0, (float) $request->input('minimum_repaid_percentage', 0));
+                    $query->whereRaw('(principal_paid / approved_amount * 100) >= ?', [$minimumRepaid]);
+                }
                 if ($id) $query->whereKey($id);
                 elseif ($term !== '') $query->where(fn ($q) => $q->where('loan_number', 'like', "{$term}%")->orWhereHas('member', fn ($m) => $m->where('first_name', 'like', "{$term}%")->orWhere('last_name', 'like', "{$term}%")->orWhere('membership_number', 'like', "%{$term}%")->orWhere('import_membership_number', 'like', "%{$term}%")));
                 $results = $query->orderByDesc('id')->skip($offset)->limit($limit)->get()->map(function ($loan) {

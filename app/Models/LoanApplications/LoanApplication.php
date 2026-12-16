@@ -71,6 +71,11 @@ class LoanApplication extends Model
         return $this->belongsTo(LoanProduct::class);
     }
 
+    public function topUpLoan()
+    {
+        return $this->belongsTo(Loan::class, 'top_up_loan_id');
+    }
+
     public function member()
     {
         return $this->belongsTo(Member::class);
