@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Shares\ShareAccount;
 use App\Models\Shares\ShareProduct;
 use App\Models\Accounting\ChartOfAccount;
+use App\Models\Accounting\JournalEntry;
 use App\Models\Shares\ShareTransaction;
 use App\Services\JournalPostingService;
 use Illuminate\Http\Request;
@@ -245,13 +246,19 @@ class ShareTransactionsController extends Controller
      */
     public function show(ShareTransaction $shareTransaction)
     {
+        $journalEntries = JournalEntry::with(['lines.account'])
+            ->where('source_type', ShareTransaction::class)
+            ->where('source_id', $shareTransaction->id)
+            ->where('event_type', 'like', 'share_%')
+            ->orderBy('id')
+            ->get();
         $cashAccounts = ChartOfAccount::cashAndBank()->orderBy('code')->get();
         $offsetAccounts = ChartOfAccount::where('is_active', true)
             ->where('is_postable', true)
             ->where('is_control_account', false)
             ->orderBy('code')->get();
         $transferCounterpart = $shareTransaction->transfer_group_id ? $shareTransaction->transferEntries()->first() : null;
-        return view('share_transactions.view', compact('shareTransaction', 'cashAccounts', 'offsetAccounts', 'transferCounterpart'));
+        return view('share_transactions.view', compact('shareTransaction', 'cashAccounts', 'offsetAccounts', 'transferCounterpart', 'journalEntries'));
     }
 
     /**

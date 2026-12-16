@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SavingsTransactions;
 
 use App\Http\Controllers\Controller;
 use App\Models\Accounting\ChartOfAccount;
+use App\Models\Accounting\JournalEntry;
 use App\Models\Savings\SavingsAccount;
 use App\Models\Savings\SavingsProduct;
 use App\Models\Savings\SavingsTransaction;
@@ -615,13 +616,19 @@ class SavingsTransactionsController extends Controller
      */
     public function show(SavingsTransaction $savingsTransaction)
     {
+        $journalEntries = JournalEntry::with(['lines.account'])
+            ->where('source_type', SavingsTransaction::class)
+            ->where('source_id', $savingsTransaction->id)
+            ->where('event_type', 'like', 'savings_%')
+            ->orderBy('id')
+            ->get();
         $depositAccounts = ChartOfAccount::cashAndBank()->orderBy('code')->get();
         $offsetAccounts = ChartOfAccount::where('is_active', true)
             ->where('is_postable', true)
             ->where('is_control_account', false)
             ->where(fn($q) => $q->whereNull('config_key')->orWhere('config_key', '!=', 'individual_savings_register'))
             ->orderBy('code')->get();
-        return view('savings_transactions.view', compact('savingsTransaction', 'depositAccounts', 'offsetAccounts'));
+        return view('savings_transactions.view', compact('savingsTransaction', 'depositAccounts', 'offsetAccounts', 'journalEntries'));
     }
 
     /**

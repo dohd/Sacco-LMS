@@ -392,6 +392,71 @@
                     </div>
                 </div>
             </div>
+            {{-- Ledger Impact --}}
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <strong>
+                            <i class="fa fa-book me-1"></i>
+                            Affected Ledger Accounts
+                        </strong>
+                    </div>
+                    <div class="card-body">
+                        @forelse($journalEntries as $journalEntry)
+                            <div class="{{ !$loop->last ? 'mb-4 pb-3 border-bottom' : '' }}">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                                    <div>
+                                        <span class="fw-semibold">{{ $journalEntry->entry_number }}</span>
+                                        <span class="text-muted small ms-2">
+                                            {{ $journalEntry->posting_date ? $journalEntry->posting_date->format('d M Y') : '' }}
+                                        </span>
+                                    </div>
+                                    <span class="badge {{ $journalEntry->status === 'posted' ? 'bg-success' : ($journalEntry->status === 'reversed' ? 'bg-danger' : 'bg-secondary') }}">
+                                        {{ ucfirst($journalEntry->status) }}
+                                    </span>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Account</th>
+                                                <th>Description</th>
+                                                <th class="text-end">Debit (KES)</th>
+                                                <th class="text-end">Credit (KES)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($journalEntry->lines as $line)
+                                                <tr>
+                                                    <td>
+                                                        {{ optional($line->account)->code ?? 'Account unavailable' }}
+                                                        @if($line->account)
+                                                            - {{ $line->account->name }}
+                                                        @endif
+                                                    </td>
+                                                    <td>{{ $line->description ?: '—' }}</td>
+                                                    <td class="text-end">{{ number_format((float) $line->debit, 2) }}</td>
+                                                    <td class="text-end">{{ number_format((float) $line->credit, 2) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="alert alert-info mb-0">
+                                @if($tranx->status === 'pending' && $tranx->transaction_type === 'deposit')
+                                    The cash or bank ledger account will appear here after the deposit is confirmed.
+                                @elseif($tranx->status === 'pending')
+                                    Ledger accounts will appear here after this transaction is confirmed.
+                                @else
+                                    No journal entry is linked to this transaction.
+                                @endif
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
             {{-- Description --}}
             @if($tranx->description)
                 <div class="col-12">
