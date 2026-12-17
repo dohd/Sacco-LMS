@@ -10,26 +10,24 @@
                     <table class="table table-borderless datatable">
                         <thead>
                           <tr>
+                            <th>#</th>
                             <th>NAME</th>
                             <th>FINANCIAL YEAR</th>
                             <th>START DATE</th>
-                            <th>END DATE</th>
                             <th>STATUS</th>
-                            <th>CLOSED BY</th>
                             <th>CLOSED AT</th>
                             <th>ACTION</th>
                           </tr>
                         </thead>
                         <tbody>
-                            @foreach ($periods as $row)
+                            @foreach ($periods as $i => $row)
                                 <tr>
-                                    <td scope="row" style="height: {{ $periods->count() == 1? '80px': '' }}">{{ $row->name }}</td>
+                                    <th scope="row" style="height: {{ $periods->count() == 1? '80px': '' }}">{{ $i+1 }}</th>
+                                    <td>{{ $row->name }}</td>
                                     <td>{{ $row->financial_year }}</td>
                                     <td>{{ dateFormat($row->start_date) }}</td>
-                                    <td>{{ dateFormat($row->end_date) }}</td>
                                     <td>{{ $row->status }}</td>
-                                    <td>{{ @$row->closedBy->name }}</td>
-                                    <td>{{ '' }}</td>
+                                    <td>{{ $row->closed_at?  dateFormat($row->closed_at) : '' }}</td>
                                     <td>{!! $row->action_buttons !!}</td>
                                 </tr>
                             @endforeach
