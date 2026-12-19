@@ -93,6 +93,8 @@ class PilotProductSeeder extends Seeder
             'interest_frequency' => 'annual',
             'interest_calculation_method' => 'simple',
             'allows_withdrawals' => false,
+            'refundable_on_member_exit' => true,
+            'member_exit_notice_days' => 60,
             'allows_partial_withdrawals' => false,
             'allows_premature_withdrawal' => false,
             'minimum_monthly_contribution' => 1000,

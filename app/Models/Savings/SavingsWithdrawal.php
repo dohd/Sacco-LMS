@@ -35,7 +35,7 @@ class SavingsWithdrawal extends Model
     {
         return $this->getButtonWrapperAttribute(
             $this->getViewButtonAttribute('savings_withdrawals.show', 'manage-savings-withdrawal'),
-            $this->status === 'pending' ? $this->getEditButtonAttribute('savings_withdrawals.edit', 'request-savings-withdrawal') : null,
+            $this->status === 'pending' && !$this->member_exit_request_id ? $this->getEditButtonAttribute('savings_withdrawals.edit', 'request-savings-withdrawal') : null,
             null,
         );
     }
@@ -51,6 +51,11 @@ class SavingsWithdrawal extends Model
     public function savingsTransaction()
     {
         return $this->belongsTo(SavingsTransaction::class);
+    }
+
+    public function memberExitRequest()
+    {
+        return $this->belongsTo(\App\Models\Memberships\MemberExitRequest::class);
     }
 
     public function requestedBy()

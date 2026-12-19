@@ -115,6 +115,15 @@ class SavingsAccountsController extends Controller
                     }
                 }
 
+                if ($member->status !== 'active' || !$member->is_active) {
+                    throw ValidationException::withMessages(['member_id' => 'A savings account can only be opened for an active member.']);
+                }
+
+                if (\App\Models\Memberships\MemberExitRequest::where('member_id', $member->id)
+                    ->whereIn('status', ['pending_clearance', 'pending_approval', 'approved'])->exists()) {
+                    throw ValidationException::withMessages(['member_id' => 'A savings account cannot be opened while this member exit case is in progress.']);
+                }
+
                 $existingAccount = !$isFixedDeposit && SavingsAccount::where('member_id', $member->id)
                     ->where('savings_product_id', $product->id)
                     ->whereIn('status', ['active', 'frozen'])

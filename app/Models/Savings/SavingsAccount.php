@@ -59,6 +59,11 @@ class SavingsAccount extends Model
         return $this->hasMany(SavingsTransaction::class, 'savings_account_id');
     }
 
+    public function withdrawals()
+    {
+        return $this->hasMany(SavingsWithdrawal::class, 'savings_account_id');
+    }
+
     public function member()
     {
         return $this->belongsTo(Member::class, 'member_id');

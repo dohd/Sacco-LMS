@@ -7,13 +7,14 @@
       </a>
     </li>
 
-    @if(userCan(['view-members', 'view-nominations']))
+    @if(userCan(['view-members', 'view-nominations', 'manage-member-exits']))
     <li class="nav-item">
       <a class="nav-link collapsed" data-bs-target="#members" data-bs-toggle="collapse" href="#">
         <i class="bi bi-people"></i><span>Members</span><i class="bi bi-chevron-down ms-auto"></i>
       </a>
       <ul id="members" class="nav-content collapse" data-bs-parent="#sidebar-nav">
         <li><a href="{{ route('memberships.index') }}"><i class="bi bi-circle"></i><span>Member List</span></a></li>
+        @if(userCan('manage-member-exits'))<li><a href="{{ route('member_exits.index') }}"><i class="bi bi-circle"></i><span>Member Exit Settlements</span></a></li>@endif
         <li><a href="{{ route('nominations.index') }}"><i class="bi bi-circle"></i><span>Member Nominations</span></a></li>
       </ul>
     </li>

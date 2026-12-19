@@ -193,6 +193,15 @@ class LoanApplicationsController extends Controller
             $request->merge(['member_id' => $currentMember->id]);
         }
 
+        $targetMemberId = $currentMember ? $currentMember->id : ($request->input('member_id') ?: $application->member_id);
+        if ($targetMemberId && !\App\Models\Memberships\Member::whereKey($targetMemberId)->where('status', 'active')->where('is_active', true)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['member_id' => 'Only active members can submit or update a loan application.']);
+        }
+        if ($targetMemberId && \App\Models\Memberships\MemberExitRequest::where('member_id', $targetMemberId)
+            ->whereIn('status', ['pending_clearance', 'pending_approval', 'approved'])->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['member_id' => 'A new or updated loan application cannot be processed while a member exit case is in progress.']);
+        }
+
         $isDraft = $request->input('submission_action') === 'draft';
         $validated = $this->validateApplication($request, $isDraft, $application);
         $uploadedFiles = [];
@@ -710,6 +719,10 @@ class LoanApplicationsController extends Controller
 
                 $agreedAmount = null;
                 if ($data['decision'] === 'accepted') {
+                    if (\App\Models\Memberships\MemberExitRequest::where('member_id', $guarantor->member_id)
+                        ->whereIn('status', ['pending_clearance', 'pending_approval', 'approved'])->exists()) {
+                        throw ValidationException::withMessages(['guarantor' => 'A member with an active exit case cannot take on a new guarantee.']);
+                    }
                     $agreedAmount = round((float) $data['consented_savings_amount'], 2);
                     if ($agreedAmount > (float) $guarantor->savings_offered) {
                         throw ValidationException::withMessages([

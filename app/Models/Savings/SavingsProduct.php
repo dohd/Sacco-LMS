@@ -23,6 +23,8 @@ class SavingsProduct extends Model
         'auto_rollover' => 'boolean',
         'allows_partial_withdrawals' => 'boolean',
         'allows_withdrawals' => 'boolean',
+        'refundable_on_member_exit' => 'boolean',
+        'member_exit_notice_days' => 'integer',
         'can_secure_loan' => 'boolean',
         'loan_security_slot' => 'integer',
         'is_active' => 'boolean',

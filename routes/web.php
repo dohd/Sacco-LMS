@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MemberCredentialSetupController;
 use App\Http\Controllers\Auth\PasswordRecoveryController;
 use App\Http\Controllers\Memberships\MemberKycController;
+use App\Http\Controllers\Memberships\MemberExitRequestsController;
 use App\Http\Controllers\ChartOfAccounts\ChartOfAccountsController;
 use App\Http\Controllers\ConfigController;
 use App\Http\Controllers\Documents\DocumentsController;
@@ -99,6 +100,14 @@ Route::group(['middleware' => ['auth', 'member.credentials']], function() {
     Route::patch('memberships/{membership}/verify-kyc', [MembershipsController::class, 'verifyKyc'])->name('memberships.verify_kyc');
     Route::delete('memberships/{membership}/documents/{field}', [MembershipsController::class, 'detachDocument'])->name('memberships.documents.detach');
     Route::resource('memberships', MembershipsController::class);
+
+    Route::get('member-exits', [MemberExitRequestsController::class, 'index'])->name('member_exits.index');
+    Route::get('member-exits/create', [MemberExitRequestsController::class, 'create'])->name('member_exits.create');
+    Route::post('member-exits', [MemberExitRequestsController::class, 'store'])->name('member_exits.store');
+    Route::get('member-exits/{memberExit}', [MemberExitRequestsController::class, 'show'])->name('member_exits.show');
+    Route::post('member-exits/{memberExit}/clear', [MemberExitRequestsController::class, 'clear'])->name('member_exits.clear');
+    Route::post('member-exits/{memberExit}/approve', [MemberExitRequestsController::class, 'approve'])->name('member_exits.approve');
+    Route::post('member-exits/{memberExit}/reject', [MemberExitRequestsController::class, 'reject'])->name('member_exits.reject');
 
     Route::patch('nominations/approve/{nomination}', [NominationsController::class, 'approve'])->name('nominations.approve');
     Route::patch('nominations/reject/{nomination}', [NominationsController::class, 'reject'])->name('nominations.reject');

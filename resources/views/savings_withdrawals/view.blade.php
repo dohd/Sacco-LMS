@@ -17,7 +17,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
-                @if($withdrawal->status === 'pending')
+                @if($withdrawal->status === 'pending' && !$withdrawal->member_exit_request_id)
                     <a href="{{ route('savings_withdrawals.edit', $withdrawal->id) }}"
                        class="btn btn-primary btn-sm">
                         <i class="fa fa-edit me-1"></i>

@@ -128,6 +128,11 @@ class SavingsTransactionsController extends Controller
                     ]);
                 }
 
+                if (\App\Models\Memberships\MemberExitRequest::where('member_id', $account->member_id)
+                    ->whereIn('status', ['pending_clearance', 'pending_approval', 'approved'])->exists()) {
+                    throw ValidationException::withMessages(['savings_account_id' => 'Savings transactions are paused while a member exit settlement is in progress.']);
+                }
+
                 if ($account->savingsProduct && $account->savingsProduct->product_type === 'fixed_deposit' &&
                     in_array($validated['transaction_type'], ['deposit', 'transfer_in'], true)) {
                     throw ValidationException::withMessages(['transaction_type' => 'Fixed deposits are funded once when the account is opened.']);

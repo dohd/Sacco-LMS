@@ -464,6 +464,31 @@
     <div class="card-body">
 
         <div class="row">
+            <div class="col-md-5 mb-3">
+                <label class="form-label">Refund deposits when member exits</label>
+                <input type="hidden" name="refundable_on_member_exit" value="0">
+                <div class="form-check form-switch mt-2">
+                    <input type="checkbox" name="refundable_on_member_exit" id="refundable_on_member_exit"
+                           class="form-check-input" value="1"
+                           {{ $booleanValue('refundable_on_member_exit') ? 'checked' : '' }}>
+                    <label class="form-check-label" for="refundable_on_member_exit">Allow full-balance exit settlement</label>
+                </div>
+                <small class="text-muted">This does not enable normal withdrawals.</small>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="member_exit_notice_days">Member exit notice period</label>
+                <div class="input-group">
+                    <input type="number" name="member_exit_notice_days" id="member_exit_notice_days" min="0" step="1"
+                           class="form-control @error('member_exit_notice_days') is-invalid @enderror"
+                           value="{{ old('member_exit_notice_days', $savingsProduct->member_exit_notice_days ?? 0) }}">
+                    <span class="input-group-text">Days</span>
+                </div>
+                @error('member_exit_notice_days')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                <small class="text-muted">Set this to the period in your approved policy/bylaws.</small>
+            </div>
+        </div>
+
+        <div class="row">
 
             <div class="col-md-4 mb-3">
                 <label class="form-label">

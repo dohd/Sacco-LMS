@@ -23,7 +23,7 @@ class SavingsWithdrawalsController extends Controller
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
-            $this->rejectSystemFields($request, ['status', 'savings_transaction_id', 'balance_before', 'balance_after']);
+            $this->rejectSystemFields($request, ['status', 'savings_transaction_id', 'balance_before', 'balance_after', 'member_exit_request_id']);
             $action = $request->route()->getActionMethod();
             $staff = $this->hasSaccoPermission('approve-savings-withdrawal');
             if (!$staff && in_array($action, ['create', 'store', 'edit', 'update', 'index', 'show'], true)) {
@@ -116,6 +116,11 @@ class SavingsWithdrawalsController extends Controller
                     throw ValidationException::withMessages([
                         'savings_account_id' => 'A withdrawal cannot be requested from a ' . $account->status . ' savings account.'
                     ]);
+                }
+
+                if (\App\Models\Memberships\MemberExitRequest::where('member_id', $account->member_id)
+                    ->whereIn('status', ['pending_clearance', 'pending_approval', 'approved'])->exists()) {
+                    throw ValidationException::withMessages(['savings_account_id' => 'New withdrawal requests are paused while the member exit settlement is in progress.']);
                 }
 
                 $amount = round((float) $validated['amount'], 2);
@@ -263,6 +268,10 @@ class SavingsWithdrawalsController extends Controller
      */
     public function edit(SavingsWithdrawal $savingsWithdrawal)
     {
+        if ($savingsWithdrawal->member_exit_request_id) {
+            return redirect()->route('savings_withdrawals.show', $savingsWithdrawal->id)
+                ->with('error', 'Exit settlement withdrawals cannot be edited. Update the member exit case before approval.');
+        }
         if ($savingsWithdrawal->status !== 'pending') {
             return redirect()->back()->with('error', 'Only withdrawal requests with pending status can be edited');
         }
@@ -285,6 +294,9 @@ class SavingsWithdrawalsController extends Controller
     public function update(Request $request, $id)
     {
         $withdrawal = SavingsWithdrawal::findOrFail($id);
+        if ($withdrawal->member_exit_request_id) {
+            throw ValidationException::withMessages(['withdrawal' => 'Exit settlement withdrawals cannot be edited.']);
+        }
 
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999.99'],
@@ -341,6 +353,7 @@ class SavingsWithdrawalsController extends Controller
                         'amount' => 'Withdrawals are not allowed for this savings product.'
                     ]);
                 }
+
                 $penaltyAmount = 0.0;
                 if ($product->product_type === 'fixed_deposit') {
                     $penaltyAmount = app(\App\Services\SavingsWithdrawalPolicy::class)
@@ -522,6 +535,17 @@ class SavingsWithdrawalsController extends Controller
                 if (!$product) {
                     throw ValidationException::withMessages(['savings_account_id' => 'Savings product was not found.']);
                 }
+                $isExitRefund = !empty($withdrawal->member_exit_request_id);
+                if ($isExitRefund) {
+                    $exitCase = \App\Models\Memberships\MemberExitRequest::whereKey($withdrawal->member_exit_request_id)
+                        ->lockForUpdate()->first();
+                    if (!$exitCase || $exitCase->status !== 'approved' || (int) $exitCase->member_id !== (int) $account->member_id || !$product->refundable_on_member_exit) {
+                        throw ValidationException::withMessages(['withdrawal' => 'This exit refund is not linked to an approved member exit case and eligible product.']);
+                    }
+                    if ($heldBalance > 0 || $amount !== $ledgerBalance) {
+                        throw ValidationException::withMessages(['amount' => 'An exit refund must settle the full unheld account balance. Recalculate the member exit settlement.']);
+                    }
+                }
                 $isFixedDeposit = $product->product_type === 'fixed_deposit';
                 $isMatured = $isFixedDeposit && ($account->fixed_deposit_matured_at ||
                     ($account->fixed_deposit_maturity_date && \Carbon\Carbon::parse($account->fixed_deposit_maturity_date)->lte(today())));
@@ -541,7 +565,7 @@ class SavingsWithdrawalsController extends Controller
                     ]);
                 }
 
-                $penaltyAmount = app(\App\Services\SavingsWithdrawalPolicy::class)
+                $penaltyAmount = $isExitRefund ? 0 : app(\App\Services\SavingsWithdrawalPolicy::class)
                     ->validate($product, $withdrawal->created_at, $account, $amount);
                 $totalAvailable = max(0, round($ledgerBalance - $heldBalance, 2));
                 if ($amount > $totalAvailable || ($amount > $availableBalance && !$isFixedDeposit)) {
@@ -566,7 +590,7 @@ class SavingsWithdrawalsController extends Controller
                 if ($newAvailableBalance < 0) {
                     throw ValidationException::withMessages(['amount' => 'The withdrawal would exceed available savings balance.']);
                 }
-                if (!$isFixedDeposit && $newAvailableBalance < round((float) $product->minimum_balance, 2)) {
+                if (!$isExitRefund && !$isFixedDeposit && $newAvailableBalance < round((float) $product->minimum_balance, 2)) {
                     throw ValidationException::withMessages([
                         'amount' => 'The withdrawal would reduce available savings below the product minimum balance.'
                     ]);
@@ -740,6 +764,39 @@ class SavingsWithdrawalsController extends Controller
                 // Cash leaves here, so post it to the general ledger; any failure rolls back the payment.
                 app(JournalPostingService::class)->postSavingsWithdrawal($withdrawal->fresh());
 
+                if ($withdrawal->member_exit_request_id) {
+                    $exitCase = \App\Models\Memberships\MemberExitRequest::whereKey($withdrawal->member_exit_request_id)
+                        ->lockForUpdate()->firstOrFail();
+                    $allPaid = SavingsWithdrawal::where('member_exit_request_id', $exitCase->id)
+                        ->where('status', '!=', 'paid')->doesntExist();
+                    if ($allPaid) {
+                        $member = \App\Models\Memberships\Member::whereKey($exitCase->member_id)->lockForUpdate()->firstOrFail();
+                        SavingsAccount::where('member_id', $member->id)->whereIn('status', ['active', 'frozen'])
+                            ->where('ledger_balance', '<=', 0)->where('held_balance', '<=', 0)
+                            ->update([
+                                'status' => 'closed', 'closed_date' => today()->toDateString(),
+                                'closed_by' => Auth::id(), 'closure_reason' => 'Member exit settlement ' . $exitCase->request_number,
+                            ]);
+                        $exitCase->update(['status' => 'settled', 'settled_at' => now()]);
+                        \App\Models\Memberships\MemberExitEvent::create([
+                            'member_exit_request_id' => $exitCase->id,
+                            'event_type' => 'settled',
+                            'actor_id' => Auth::id(),
+                            'settlement_amount' => $exitCase->settlement_amount,
+                            'details' => json_encode([
+                                'withdrawal_id' => $withdrawal->id,
+                                'payment_reference' => $withdrawal->payment_reference,
+                                'payment_account_id' => $withdrawal->payment_account_id,
+                            ]),
+                        ]);
+                        $member->update([
+                            'status' => 'withdrawn', 'is_active' => false,
+                            'closure_date' => today()->toDateString(), 'closed_by' => Auth::id(),
+                            'closure_reason' => 'Member exit settlement ' . $exitCase->request_number,
+                        ]);
+                    }
+                }
+
                 return $withdrawal;
             });
 
@@ -778,6 +835,10 @@ class SavingsWithdrawalsController extends Controller
                     throw ValidationException::withMessages([
                         'withdrawal' => 'Withdrawal request was not found.'
                     ]);
+                }
+
+                if ($withdrawal->member_exit_request_id) {
+                    throw ValidationException::withMessages(['withdrawal' => 'Generated exit settlement withdrawals cannot be rejected individually. Resolve the member exit case with the SACCO administrator.']);
                 }
 
                 if ($withdrawal->status !== 'pending') {

@@ -80,6 +80,8 @@ class SavingsProductsController extends Controller
             'minimum_balance' => ['required', 'numeric', 'min:0'],
             'minimum_monthly_contribution' => ['required', 'numeric', 'min:0'],
             'allows_withdrawals' => ['nullable', 'boolean'],
+            'refundable_on_member_exit' => ['nullable', 'boolean'],
+            'member_exit_notice_days' => ['nullable', 'integer', 'min:0'],
             'withdrawal_notice_days' => ['nullable', 'integer', 'min:0'],
             'can_secure_loan' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
@@ -88,6 +90,10 @@ class SavingsProductsController extends Controller
         $validated['allows_premature_withdrawal'] = $validated['allows_premature_withdrawal'] ?? null;
         $validated['auto_rollover'] = $validated['auto_rollover'] ?? null;
         $validated['can_secure_loan'] = $request->boolean('can_secure_loan');
+        $validated['refundable_on_member_exit'] = $request->boolean('refundable_on_member_exit');
+        if ($validated['refundable_on_member_exit'] && $validated['product_type'] === 'fixed_deposit') {
+            throw ValidationException::withMessages(['refundable_on_member_exit' => 'Fixed deposits cannot use the member exit refund rule; process them under their maturity terms.']);
+        }
         $this->validateLoanSecurityProduct($validated);
 
         if ($validated['product_type'] === 'fixed_deposit' && $validated['interest_frequency'] !== 'at_maturity') {
@@ -194,6 +200,8 @@ class SavingsProductsController extends Controller
                     'minimum_balance' => $validated['minimum_balance'],
                     'minimum_monthly_contribution' => $validated['minimum_monthly_contribution'],
                     'allows_withdrawals' => $validated['allows_withdrawals'],
+                    'refundable_on_member_exit' => $validated['refundable_on_member_exit'],
+                    'member_exit_notice_days' => $validated['member_exit_notice_days'] ?? 0,
                     'withdrawal_notice_days' => $validated['withdrawal_notice_days'] ?? 0,
                     'can_secure_loan' => $validated['can_secure_loan'],
                     'loan_security_slot' => $validated['can_secure_loan'] ? 1 : null,
@@ -279,6 +287,8 @@ class SavingsProductsController extends Controller
             'minimum_balance' => ['required', 'numeric', 'min:0'],
             'minimum_monthly_contribution' => ['required', 'numeric', 'min:0'],
             'allows_withdrawals' => ['nullable', 'boolean'],
+            'refundable_on_member_exit' => ['nullable', 'boolean'],
+            'member_exit_notice_days' => ['nullable', 'integer', 'min:0'],
             'withdrawal_notice_days' => ['nullable', 'integer', 'min:0'],
             'can_secure_loan' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
@@ -297,6 +307,10 @@ class SavingsProductsController extends Controller
         $validated['allows_premature_withdrawal'] = $validated['allows_premature_withdrawal'] ?? null;
         $validated['auto_rollover'] = $validated['auto_rollover'] ?? null;
         $validated['can_secure_loan'] = $request->boolean('can_secure_loan');
+        $validated['refundable_on_member_exit'] = $request->boolean('refundable_on_member_exit');
+        if ($validated['refundable_on_member_exit'] && $validated['product_type'] === 'fixed_deposit') {
+            throw ValidationException::withMessages(['refundable_on_member_exit' => 'Fixed deposits cannot use the member exit refund rule; process them under their maturity terms.']);
+        }
         $this->validateLoanSecurityProduct($validated, $savingsProduct->id);
 
         if ((!$validated['can_secure_loan'] || empty($validated['is_active'])) && SavingsAccountHold::where('hold_type', 'loan_security')
@@ -406,6 +420,8 @@ class SavingsProductsController extends Controller
                     'minimum_balance' => $validated['minimum_balance'],
                     'minimum_monthly_contribution' => $validated['minimum_monthly_contribution'],
                     'allows_withdrawals' => $validated['allows_withdrawals'],
+                    'refundable_on_member_exit' => $validated['refundable_on_member_exit'],
+                    'member_exit_notice_days' => $validated['member_exit_notice_days'] ?? 0,
                     'withdrawal_notice_days' => $validated['withdrawal_notice_days'] ?? 0,
                     'can_secure_loan' => $validated['can_secure_loan'],
                     'loan_security_slot' => $validated['can_secure_loan'] ? 1 : null,
