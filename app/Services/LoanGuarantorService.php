@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Turns a recorded guarantee into an enforceable one by holding the
- * guarantor's compulsory savings for the life of the loan.
+ * guarantor's explicitly pledged eligible savings for the life of the loan.
  *
  * Balance movements must run inside a database transaction.
  */
@@ -43,7 +43,7 @@ class LoanGuarantorService
     }
 
     /**
-     * Hold compulsory savings of every accepted guarantor against the new loan.
+     * Hold eligible savings of every accepted guarantor against the new loan.
      */
     public function placeHolds(LoanApplication $application, Loan $loan): void
     {
@@ -57,25 +57,24 @@ class LoanGuarantorService
         $amount = round((float) $guarantor->consented_savings_amount, 2);
         if ($amount <= 0) {
             throw ValidationException::withMessages([
-                'guarantors' => $guarantor->guarantor_name . ' must pledge a positive amount of compulsory savings.',
+                'guarantors' => $guarantor->guarantor_name . ' must pledge a positive amount of eligible savings.',
             ]);
         }
 
-        $product = SavingsProduct::where('loan_security_slot', 1)
-            ->where('product_type', 'compulsory')
+        $eligibleProductIds = SavingsProduct::whereIn('product_type', ['compulsory', 'voluntary'])
             ->where('can_secure_loan', true)
             ->where('is_active', true)
-            ->first();
-        if (!$product) {
+            ->pluck('id');
+        if ($eligibleProductIds->isEmpty()) {
             throw ValidationException::withMessages([
-                'guarantors' => 'Configure one active compulsory savings product for loan security before approving loans.',
+                'guarantors' => 'Configure at least one active compulsory or voluntary savings product for loan security before approving loans.',
             ]);
         }
 
         $remaining = $amount;
         $accounts = DB::table('savings_accounts')
             ->where('member_id', $guarantor->member_id)
-            ->where('savings_product_id', $product->id)
+            ->whereIn('savings_product_id', $eligibleProductIds)
             ->where('status', 'active')
             ->orderBy('id')
             ->lockForUpdate()
@@ -114,14 +113,14 @@ class LoanGuarantorService
                 'status' => 'active',
                 'created_by' => Auth::id() ?: 0,
                 'released_by' => 0,
-                'remarks' => 'Compulsory savings pledged for loan ' . $loan->loan_number,
+                'remarks' => 'Eligible savings pledged for loan ' . $loan->loan_number,
             ]);
             $remaining = round($remaining - $take, 2);
         }
 
         if ($remaining > 0) {
             throw ValidationException::withMessages([
-                'guarantors' => $guarantor->guarantor_name . ' no longer has enough available compulsory savings to secure this loan.',
+                'guarantors' => $guarantor->guarantor_name . ' no longer has enough available eligible savings to secure this loan.',
             ]);
         }
 
@@ -205,7 +204,7 @@ class LoanGuarantorService
     /**
      * Call a guarantee on a defaulting loan.
      *
-     * Held compulsory savings are applied to the loan
+     * Held eligible savings are applied to the loan
      * as a repayment (penalty, interest, fees, then principal, oldest
      * installment first). Only what is held can be taken, and never more than
      * the loan's open installments.
@@ -290,7 +289,7 @@ class LoanGuarantorService
                     'confirmed_by' => Auth::id(),
                     'confirmed_at' => now(),
                     'loan_guarantor_id' => $guarantor->id,
-                    'description' => 'Compulsory savings applied to loan ' . $loan->loan_number,
+                    'description' => 'Pledged savings applied to loan ' . $loan->loan_number,
                 ]);
 
                 $account->update([

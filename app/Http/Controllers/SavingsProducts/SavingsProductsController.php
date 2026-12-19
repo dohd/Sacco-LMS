@@ -311,7 +311,7 @@ class SavingsProductsController extends Controller
         if ($validated['refundable_on_member_exit'] && $validated['product_type'] === 'fixed_deposit') {
             throw ValidationException::withMessages(['refundable_on_member_exit' => 'Fixed deposits cannot use the member exit refund rule; process them under their maturity terms.']);
         }
-        $this->validateLoanSecurityProduct($validated, $savingsProduct->id);
+        $this->validateLoanSecurityProduct($validated);
 
         if ((!$validated['can_secure_loan'] || empty($validated['is_active'])) && SavingsAccountHold::where('hold_type', 'loan_security')
             ->where('status', 'active')
@@ -458,29 +458,15 @@ class SavingsProductsController extends Controller
             ->where('is_control_account', false));
     }
 
-    /**
-     * Only one compulsory savings product may back guarantor security.
-     */
-    private function validateLoanSecurityProduct(array $validated, ?int $ignoreId = null): void
+    /** Validate that only compulsory or voluntary savings products secure loans. */
+    private function validateLoanSecurityProduct(array $validated): void
     {
-        if (!$validated['can_secure_loan']) {
+        if (!$validated['can_secure_loan'] || in_array($validated['product_type'], ['compulsory', 'voluntary'], true)) {
             return;
         }
 
-        if ($validated['product_type'] !== 'compulsory') {
-            throw ValidationException::withMessages([
-                'can_secure_loan' => 'Only a compulsory savings product can secure loans.',
-            ]);
-        }
-
-        $existing = SavingsProduct::where('loan_security_slot', 1)
-            ->when($ignoreId, fn($query) => $query->where('id', '!=', $ignoreId))
-            ->first();
-
-        if ($existing) {
-            throw ValidationException::withMessages([
-                'can_secure_loan' => 'Only one compulsory savings product can be enabled for loan security (' . $existing->name . ').',
-            ]);
-        }
+        throw ValidationException::withMessages([
+            'can_secure_loan' => 'Only compulsory or voluntary savings products can secure loans; fixed deposits are not eligible.',
+        ]);
     }
 }

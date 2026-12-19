@@ -189,7 +189,7 @@
                         </div>
 
                         <div class="col-md-4 mb-3">
-                            <small class="text-muted d-block">Minimum Compulsory Savings Balance</small>
+                            <small class="text-muted d-block">Minimum Eligible Savings Balance</small>
                             <strong>KES {{ number_format($loanProduct->minimum_savings_balance, 2) }}</strong>
                         </div>
 

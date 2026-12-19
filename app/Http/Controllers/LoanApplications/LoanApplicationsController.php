@@ -642,7 +642,7 @@ class LoanApplicationsController extends Controller
                 ]);
 
                 /*
-                 * 4a. Hold the guarantors' compulsory savings against this loan
+                 * 4a. Hold the guarantors' pledged eligible savings against this loan
                  */
                 if (!$lockedApp->top_up_loan_id) {
                     app(LoanGuarantorService::class)->placeHolds($lockedApp, $loan);
@@ -729,9 +729,9 @@ class LoanApplicationsController extends Controller
                             'consented_savings_amount' => 'The agreed amount cannot exceed the amount proposed by the borrower.',
                         ]);
                     }
-                    if ($agreedAmount > $this->availableCompulsorySavings($guarantor->member_id)) {
+                    if ($agreedAmount > $this->availableLoanSecuritySavings($guarantor->member_id)) {
                         throw ValidationException::withMessages([
-                            'consented_savings_amount' => 'The guarantor does not currently have enough available compulsory savings for this amount.',
+                            'consented_savings_amount' => 'The guarantor does not currently have enough available loan-security savings for this amount.',
                         ]);
                     }
                 }
@@ -854,7 +854,7 @@ class LoanApplicationsController extends Controller
             return errorHandler('The guarantor could not be replaced. Please try again.', $e);
         }
 
-        return back()->with('success', 'Guarantor replaced and compulsory savings held.');
+        return back()->with('success', 'Guarantor replaced and eligible savings held.');
     }
 
     private function generateDisbursementNumber()
@@ -927,21 +927,20 @@ class LoanApplicationsController extends Controller
     private function memberFinancials(?Member $member): array
     {
         return [
-            'total_compulsory_savings' => $member ? $this->availableCompulsorySavings($member->id) : 0,
+            'total_compulsory_savings' => $member ? $this->availableLoanSecuritySavings($member->id) : 0,
             'outstanding_loan_balance' => $member ? DB::table('loans')->where('member_id', $member->id)->sum('total_outstanding_balance') : 0,
             'monthly_savings_contribution' => $member ? (DB::table('member_applications')->where('id', $member->member_application_id)->value('monthly_contribution') ?? 0) : 0,
         ];
     }
 
-    private function availableCompulsorySavings(int $memberId): float
+    private function availableLoanSecuritySavings(int $memberId): float
     {
         $accounts = DB::table('savings_accounts as account')
             ->join('savings_products as product', 'product.id', '=', 'account.savings_product_id')
             ->where('account.member_id', $memberId)
             ->where('account.status', 'active')
-            ->where('product.product_type', 'compulsory')
+            ->whereIn('product.product_type', ['compulsory', 'voluntary'])
             ->where('product.can_secure_loan', true)
-            ->where('product.loan_security_slot', 1)
             ->where('product.is_active', true)
             ->get(['account.ledger_balance', 'account.held_balance', 'account.fixed_deposit_locked_principal']);
 
@@ -1034,7 +1033,7 @@ class LoanApplicationsController extends Controller
 
         foreach ($guarantors as $guarantor) {
             $member = Member::findOrFail($guarantor['member_id']);
-            $available = $this->availableCompulsorySavings($member->id);
+            $available = $this->availableLoanSecuritySavings($member->id);
             $pledgedAmount = isset($guarantor['consented_savings_amount'])
                 && (float) $guarantor['consented_savings_amount'] > 0
                 ? (float) $guarantor['consented_savings_amount']
@@ -1046,7 +1045,7 @@ class LoanApplicationsController extends Controller
                 $pledgedAmount <= 0 ||
                 $pledgedAmount > $available
             ) {
-                throw ValidationException::withMessages(['guarantors' => 'Each guarantor must be active, pledge a positive amount, and have enough available compulsory savings.']);
+                throw ValidationException::withMessages(['guarantors' => 'Each guarantor must be active, pledge a positive amount, and have enough available loan-security savings.']);
             }
         }
 
@@ -1103,7 +1102,7 @@ class LoanApplicationsController extends Controller
 
         if ($savingsBalance < $loanProduct->minimum_savings_balance) {
             throw ValidationException::withMessages([
-                'member_id' => 'Member does not meet the minimum compulsory savings balance requirement.',
+                'member_id' => 'Member does not meet the minimum eligible savings balance requirement.',
             ]);
         }
 

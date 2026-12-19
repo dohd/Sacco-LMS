@@ -755,7 +755,7 @@
                         </div>
                         <div class="modal-body">
                             <div class="alert alert-warning small">
-                                The guarantor's held compulsory savings ({{ number_format($guarantor->held_amount, 2) }}) will be applied directly to this loan.
+                                The guarantor's held eligible savings ({{ number_format($guarantor->held_amount, 2) }}) will be applied directly to this loan.
                                 This recovery cannot be reversed from the repayment or savings screens.
                             </div>
                             <div class="mb-3">

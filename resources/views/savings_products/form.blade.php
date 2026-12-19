@@ -552,7 +552,7 @@
                 </div>
 
                 <small class="text-muted">
-                    Only one product can be designated for loan security, and it must be a compulsory savings product.
+                    Compulsory and voluntary savings products can secure loans. Only pledged amounts are held; fixed deposits are not eligible.
                 </small>
             </div>
 

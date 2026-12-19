@@ -553,9 +553,9 @@ class JournalPostingService
     }
 
     /**
-     * Apply guarantor compulsory savings directly to loan receivables.
+     * Apply guarantor pledged savings directly to loan receivables.
      *
-     *   Dr  Compulsory savings liability
+     *   Dr  Pledged savings liability
      *   Cr  Loan principal / interest / fees / penalty receivables
      *
      * No cash account is involved because this is an internal recovery.
@@ -586,12 +586,8 @@ class JournalPostingService
                 if (!$savingsProduct || !$savingsProduct->savings_control_account_id) {
                     throw ValidationException::withMessages(['ledger' => 'The guarantor savings product has no savings control account.']);
                 }
-                if (
-                    $savingsProduct->product_type !== 'compulsory' ||
-                    !$savingsProduct->can_secure_loan ||
-                    (int) $savingsProduct->loan_security_slot !== 1
-                ) {
-                    throw ValidationException::withMessages(['ledger' => 'Only compulsory savings can be applied as guarantor security.']);
+                if (!in_array($savingsProduct->product_type, ['compulsory', 'voluntary'], true) || !$savingsProduct->can_secure_loan || !$savingsProduct->is_active) {
+                    throw ValidationException::withMessages(['ledger' => 'Only active, loan-security-enabled savings products can be applied as guarantor security.']);
                 }
 
                 $amount = round((float) $transaction->amount, 2);
@@ -601,7 +597,7 @@ class JournalPostingService
                 $lines[] = [
                     'account' => $savingsProduct->savings_control_account_id,
                     'debit' => $amount,
-                    'description' => 'Compulsory savings applied to loan ' . $loan->loan_number,
+                    'description' => 'Guarantor savings applied to loan ' . $loan->loan_number,
                     'member_id' => $account->member_id,
                     'loan_id' => null,
                     'savings_account_id' => $account->id,
@@ -621,7 +617,7 @@ class JournalPostingService
                     $lines[] = [
                         'account' => $part['account'],
                         'credit' => $amount,
-                        'description' => $part['label'] . ' repaid from compulsory savings',
+                        'description' => $part['label'] . ' repaid from pledged savings',
                         'member_id' => $loan->member_id,
                         'loan_id' => $loan->id,
                         'savings_account_id' => null,
@@ -630,7 +626,7 @@ class JournalPostingService
             }
 
             if ($total <= 0 || abs($total - round((float) $repayment->amount_paid, 2)) > 0.01) {
-                throw ValidationException::withMessages(['repayment' => 'The compulsory savings debit does not match the confirmed loan repayment.']);
+                throw ValidationException::withMessages(['repayment' => 'The pledged savings debit does not match the confirmed loan repayment.']);
             }
 
             return $this->postEntry([
@@ -640,7 +636,7 @@ class JournalPostingService
                 'transaction_date' => $repayment->payment_date,
                 'posting_date' => $repayment->value_date ?: $repayment->payment_date,
                 'reference_number' => $repayment->repayment_number,
-                'description' => 'Compulsory savings applied by guarantor to loan ' . $loan->loan_number . ' (' . $repayment->repayment_number . ')',
+                'description' => 'Pledged savings applied by guarantor to loan ' . $loan->loan_number . ' (' . $repayment->repayment_number . ')',
                 'created_by' => $repayment->recorded_by,
                 'member_id' => $loan->member_id,
                 'loan_id' => $loan->id,

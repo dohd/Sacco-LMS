@@ -89,7 +89,7 @@ class LoansController extends Controller
                 );
             });
 
-            $source = 'compulsory savings';
+            $source = 'eligible savings';
 
             return redirect()->route('loans.show', $id)
                 ->with('success', number_format($result['amount'], 2) . ' was taken from the guarantor\'s ' . $source . ' and applied to the loan.');

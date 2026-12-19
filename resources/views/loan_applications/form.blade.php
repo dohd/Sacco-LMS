@@ -32,7 +32,7 @@
                                     data-name="{{ $currentMemberName }}"
                                     data-number="{{ $currentMember->membership_number ?? '' }}"
                                     data-national-id="{{ $currentMember->national_id ?? '' }}"
-                                    data-compulsory-savings="{{ $currentMember->total_compulsory_savings ?? 0 }}"
+                                    data-loan-security-savings="{{ $currentMember->total_compulsory_savings ?? 0 }}"
                                     data-outstanding="{{ $currentMember->outstanding_loan_balance ?? 0 }}"
                                     data-monthly-savings="{{ $currentMember->monthly_savings_contribution ?? 0 }}"
                                     selected>
@@ -270,7 +270,7 @@
 
                 <div class="row">
                     <div class="col-md-4 mb-3">
-                        <label class="form-label">Available Compulsory Savings</label>
+                        <label class="form-label">Available Loan-Security Savings</label>
                         <div class="input-group">
                             <span class="input-group-text">KES</span>
                             <input type="number" name="total_compulsory_savings" id="total_compulsory_savings"
@@ -354,7 +354,7 @@
                                 </div>
 
                                 <div class="col-md-4 mb-3">
-                                    <label class="form-label">Available Compulsory Savings</label>
+                                    <label class="form-label">Available Loan-Security Savings</label>
                                     <div class="input-group">
                                         <span class="input-group-text">KES</span>
                                         <input type="number" class="form-control guarantor-available-savings bg-light" readonly>
@@ -362,7 +362,7 @@
                                 </div>
 
                                 <div class="col-md-4 mb-3">
-                                    <label class="form-label">Compulsory Savings Pledged <span class="text-danger">*</span></label>
+                                    <label class="form-label">Loan-Security Savings Pledged <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <span class="input-group-text">KES</span>
                                         <input type="number" name="guarantors[{{ $i }}][savings_offered]"
@@ -725,7 +725,7 @@
             </div>
 
             <div class="col-md-4 mb-3">
-                <label class="form-label">Available Compulsory Savings</label>
+                <label class="form-label">Available Loan-Security Savings</label>
                 <div class="input-group">
                     <span class="input-group-text">KES</span>
                     <input type="number" class="form-control guarantor-available-savings bg-light" readonly>
@@ -733,7 +733,7 @@
             </div>
 
             <div class="col-md-4 mb-3">
-                <label class="form-label">Compulsory Savings Pledged <span class="text-danger">*</span></label>
+                <label class="form-label">Loan-Security Savings Pledged <span class="text-danger">*</span></label>
                 <div class="input-group">
                     <span class="input-group-text">KES</span>
                     <input type="number" data-name="savings_offered" class="form-control guarantor-savings" min="0" step="0.01" value="0">
@@ -966,7 +966,7 @@ $(function () {
     function loadMemberFinancials() {
         const option = $('#member_id option:selected');
 
-        $('#total_compulsory_savings').val(parseFloat(option.data('compulsory-savings')) || 0);
+        $('#total_compulsory_savings').val(parseFloat(option.data('loan-security-savings')) || 0);
         $('#outstanding_loan_balance').val(parseFloat(option.data('outstanding')) || 0);
         $('#monthly_savings_contribution').val(parseFloat(option.data('monthly-savings')) || 0);
 
@@ -1088,7 +1088,7 @@ $(function () {
         let warnings = [];
 
         if (savingsBalance < minimumSavings) {
-            warnings.push('Available compulsory savings are below the minimum requirement of ' + money(minimumSavings) + '.');
+            warnings.push('Available loan-security savings are below the minimum requirement of ' + money(minimumSavings) + '.');
         }
 
         if (monthlyContribution < minimumMonthly) {
@@ -1098,7 +1098,7 @@ $(function () {
         if (multiplier > 0 && requested > savingsBalance * multiplier) {
             warnings.push(
                 'Requested amount exceeds the ' + multiplier.toFixed(2) +
-                'x compulsory savings limit of ' + money(savingsBalance * multiplier) + '.'
+                'x eligible savings limit of ' + money(savingsBalance * multiplier) + '.'
             );
         }
 

@@ -539,7 +539,7 @@
                     </div>
                     <div class="col-md-3 mb-3">
                         <label class="form-label">
-                            Minimum Compulsory Savings Balance
+                            Minimum Eligible Savings Balance
                         </label>
                         <input type="number"
                                name="minimum_savings_balance"
@@ -570,7 +570,7 @@
                                class="form-control text-end"
                                value="{{ old('savings_multiplier', $loanProduct->savings_multiplier ?? '') }}">
                         <small class="text-muted">
-                            Example: 3.00 = 3 × available compulsory savings
+                            Example: 3.00 = 3 x available loan-security savings
                         </small>
                     </div>
                 </div>

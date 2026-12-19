@@ -280,7 +280,7 @@
                         </div>
                         <div class="col-md-4 mb-3">
                             <small class="text-muted d-block">
-                                Available Compulsory Savings
+                                Available Loan-Security Savings
                             </small>
                             <strong>
                                 KES {{ number_format($application->total_compulsory_savings, 2) }}
@@ -423,7 +423,7 @@
                                                             <select name="member_id" class="form-select form-select-sm select2-ajax mb-1" data-ajax-url="{{ route('select_options', 'members') }}" data-exclude-member="{{ $application->member_id }}" data-placeholder="Search replacement guarantor" required>
                                                                 <option value="">New guarantor</option>
                                                             </select>
-                                                            <input type="number" step="0.01" min="0.01" name="savings_offered" class="form-control form-control-sm mb-1" placeholder="Compulsory savings pledged" value="{{ $guarantor->held_amount }}" required>
+                                                            <input type="number" step="0.01" min="0.01" name="savings_offered" class="form-control form-control-sm mb-1" placeholder="Loan-security savings pledged" value="{{ $guarantor->held_amount }}" required>
                                                             <input type="text" name="witness_name" class="form-control form-control-sm mb-1" placeholder="Witness name">
                                                             <input type="file" name="signature" class="form-control form-control-sm mb-1" accept=".jpg,.jpeg,.png,.pdf" required>
                                                             <button type="submit" class="btn btn-sm btn-warning">Replace guarantor</button>

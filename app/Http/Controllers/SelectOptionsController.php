@@ -59,8 +59,8 @@ class SelectOptionsController extends Controller
                 $savingsByMember = DB::table('savings_accounts as a')
                         ->join('savings_products as p', 'p.id', '=', 'a.savings_product_id')
                         ->whereIn('a.member_id', $memberIds)->where('a.status', 'active')
-                        ->where('p.product_type', 'compulsory')->where('p.can_secure_loan', true)
-                        ->where('p.loan_security_slot', 1)->where('p.is_active', true)
+                        ->whereIn('p.product_type', ['compulsory', 'voluntary'])->where('p.can_secure_loan', true)
+                        ->where('p.is_active', true)
                         ->selectRaw('a.member_id, COALESCE(SUM(GREATEST(0, COALESCE(a.ledger_balance, 0) - COALESCE(a.held_balance, 0) - COALESCE(a.fixed_deposit_locked_principal, 0))), 0) as balance')
                         ->groupBy('a.member_id')->pluck('balance', 'member_id');
                 $outstandingByMember = DB::table('loans')->whereIn('member_id', $memberIds)->selectRaw('member_id, SUM(total_outstanding_balance) as balance')->groupBy('member_id')->pluck('balance', 'member_id');
@@ -78,7 +78,7 @@ class SelectOptionsController extends Controller
                         $result += [
                             'national_id' => $member->national_id,
                             'phone' => $member->phone,
-                            'compulsory_savings' => (float) ($savingsByMember[$member->id] ?? 0),
+                            'loan_security_savings' => (float) ($savingsByMember[$member->id] ?? 0),
                             'savings' => (float) ($savingsByMember[$member->id] ?? 0),
                             'monthly_savings' => (float) ($monthlyByApplication[$member->member_application_id] ?? 0),
                             'outstanding' => (float) ($outstandingByMember[$member->id] ?? 0),
