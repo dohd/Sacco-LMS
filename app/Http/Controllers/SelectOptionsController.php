@@ -146,6 +146,10 @@ class SelectOptionsController extends Controller
                         'member_name' => optional($member)->full_name,
                         'balance' => $loan->total_outstanding_balance,
                         'schedule_balance' => $loan->schedule_balance ?? 0,
+                        'schedule_items' => $loan->repaymentSchedules->map(fn ($schedule) => [
+                            'due_date' => $schedule->due_date,
+                            'outstanding_amount' => (float) $schedule->outstanding_amount,
+                        ])->values(),
                         'next_installment_due' => optional($loan->repaymentSchedules->first())->outstanding_amount ?? 0,
                     ];
                 });

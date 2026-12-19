@@ -424,7 +424,9 @@ class LoanRepaymentConfirmationService
             return max(0, (float) $schedule->fees_due - (float) $schedule->fees_paid);
         }), 2));
         $firstSchedule = $futureSchedules->first();
-        $firstNumber = (int) $futureSchedules->min('installment_number');
+        // Waived schedule rows keep their unique loan/installment numbers for audit and reversal.
+        // Assign replacement rows numbers after the highest existing installment.
+        $firstNumber = ((int) LoanRepaymentSchedule::where('loan_id', $loan->id)->max('installment_number')) + 1;
         $months = $futureSchedules->count();
 
         $schedule = app(LoanAmortizationService::class)->buildRestructureSchedule(

@@ -7,9 +7,15 @@
             ->where('outstanding_amount', '>', 0)->orderBy('due_date')->orderBy('installment_number')->first()
         : null;
     $nextInstallmentDue = (float) optional($nextInstallment)->outstanding_amount;
+    $scheduleItems = $isEdit && $loan
+        ? $loan->repaymentSchedules()->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+            ->where('outstanding_amount', '>', 0)->orderBy('due_date')->orderBy('installment_number')
+            ->get(['due_date', 'outstanding_amount'])
+        : collect();
+    $scheduleBalanceDate = old('payment_date', $isEdit ? $loanRepayment->payment_date : now()->toDateString());
     $scheduleBalance = $isEdit && $loan
         ? (float) $loan->repaymentSchedules()->whereIn('status', ['pending', 'partially_paid', 'overdue'])
-            ->where('outstanding_amount', '>', 0)->sum('outstanding_amount')
+            ->where('outstanding_amount', '>', 0)->whereDate('due_date', '<=', $scheduleBalanceDate)->sum('outstanding_amount')
         : 0;
 
     $paymentMethods = [
@@ -57,7 +63,8 @@
 
                         <input type="hidden"
                                name="loan_id"
-                               value="{{ $loanRepayment->loan_id }}">
+                               value="{{ $loanRepayment->loan_id }}"
+                               data-schedule-items='@json($scheduleItems)'>
 
                         <input type="text"
                                class="form-control bg-light"
@@ -152,7 +159,7 @@
                 <div class="col-md-6 {{ $scheduleBalance > 0 ? '' : 'd-none' }}" id="scheduleBalanceGroup">
 
                     <label class="form-label">
-                        Current Schedule Balance
+                        Outstanding Installments Due by Payment Date
                     </label>
 
                     <div class="input-group">
@@ -168,13 +175,13 @@
                                readonly>
 
                     </div>
+                    <div class="form-text">Total unpaid installments due on or before the selected payment date.</div>
 
                 </div>
 
                 <input type="hidden"
                        id="next_installment_due"
-                       value="{{ $nextInstallmentDue }}"
-                       data-quote-url="{{ route('loan_repayments.overpayment_quote') }}">
+                       value="{{ $nextInstallmentDue }}">
             </div>
 
         </div>
@@ -247,7 +254,7 @@
                         </div>
                     </div>
                     <div id="settlementQuote" class="alert alert-info mt-3 mb-0 d-none" aria-live="polite"></div>
-                    <div id="overpaymentInfo" class="alert alert-warning mt-3 mb-0 d-none" aria-live="polite"></div>
+                    <div id="overpaymentInfo" class="alert alert-warning mt-3 mb-0 d-none" aria-live="polite" data-quote-url="{{ route('loan_repayments.overpayment_quote') }}"></div>
                 </div>
 
 

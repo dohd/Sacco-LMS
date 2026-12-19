@@ -1,10 +1,29 @@
 <script>
 $(function () {
+    let loanScheduleItems = [];
+
+    function updateScheduleBalanceByDate() {
+        const paymentDate = $('#payment_date').val();
+        const scheduleBalance = paymentDate
+            ? loanScheduleItems.reduce(function (total, schedule) {
+                const dueDate = String(schedule.due_date || '').slice(0, 10);
+                return dueDate && dueDate <= paymentDate
+                    ? total + (parseFloat(schedule.outstanding_amount) || 0)
+                    : total;
+            }, 0)
+            : 0;
+
+        $('#schedule_balance').val(scheduleBalance > 0 ? scheduleBalance.toLocaleString('en-KE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) : '');
+        $('#scheduleBalanceGroup').toggleClass('d-none', scheduleBalance <= 0);
+    }
 
     function updateLoanDetails(loan) {
         const balance = parseFloat(loan.balance || 0);
-        const scheduleBalance = parseFloat(loan.schedule_balance || 0);
         const nextInstallmentDue = parseFloat(loan.next_installment_due || 0);
+        loanScheduleItems = Array.isArray(loan.schedule_items) ? loan.schedule_items : [];
 
         $('#member_id').val(loan.member_id || loan.memberId || '');
         $('#member_display').val(loan.member_name || loan.memberName || '');
@@ -12,11 +31,7 @@ $(function () {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         }));
-        $('#schedule_balance').val(scheduleBalance.toLocaleString('en-KE', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        }));
-        $('#scheduleBalanceGroup').toggleClass('d-none', scheduleBalance <= 0);
+        updateScheduleBalanceByDate();
         $('#next_installment_due').val(nextInstallmentDue);
         scheduleOverpaymentQuote();
     }
@@ -27,6 +42,7 @@ $(function () {
         $('#loan_balance').val('');
         $('#schedule_balance').val('');
         $('#scheduleBalanceGroup').addClass('d-none');
+        loanScheduleItems = [];
         $('#next_installment_due').val('0');
         scheduleOverpaymentQuote();
     }
@@ -50,6 +66,16 @@ $(function () {
             updateLoanDetails(loan);
         }
     });
+
+    const existingScheduleItems = $('#loan_id').attr('data-schedule-items');
+    if (existingScheduleItems) {
+        try {
+            loanScheduleItems = JSON.parse(existingScheduleItems);
+            updateScheduleBalanceByDate();
+        } catch (error) {
+            loanScheduleItems = [];
+        }
+    }
 
     if ($('#loan_id').val()) {
         $('#loan_id').trigger('change');
@@ -164,6 +190,7 @@ $(function () {
 
     $('#is_early_settlement').on('change', refreshEarlySettlementQuote);
     $('#is_early_settlement').on('change', scheduleOverpaymentQuote);
+    $('#payment_date').on('change', updateScheduleBalanceByDate);
     $('#payment_date').on('change', refreshEarlySettlementQuote);
     $('#loan_id').on('change', refreshEarlySettlementQuote);
     $('#payment_date').on('change', scheduleOverpaymentQuote);
