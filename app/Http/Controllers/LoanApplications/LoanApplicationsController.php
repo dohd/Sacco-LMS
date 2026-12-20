@@ -971,8 +971,25 @@ class LoanApplicationsController extends Controller
         if (!$product || !$product->is_active || ($product->effective_from && $product->effective_from->isAfter(today())) || ($product->effective_to && $product->effective_to->isBefore(today()))) {
             throw ValidationException::withMessages(['loan_product_id' => 'The product is not available on this date.']);
         }
-        if (\Carbon\Carbon::parse($member->admission_date)->addMonths($product->minimum_membership_months)->isAfter(today())) {
-            throw ValidationException::withMessages(['member_id' => 'The minimum membership period has not been met.']);
+        $minimumMembershipMonths = (int) $product->minimum_membership_months;
+        if ($minimumMembershipMonths > 0) {
+            if (blank($member->admission_date)) {
+                throw ValidationException::withMessages([
+                    'member_id' => 'The member admission date is missing. Update the member record before applying for this loan product.',
+                ]);
+            }
+
+            try {
+                $admissionDate = \Carbon\Carbon::parse($member->admission_date);
+            } catch (\Throwable $exception) {
+                throw ValidationException::withMessages([
+                    'member_id' => 'The member admission date is invalid. Update the member record before applying for this loan product.',
+                ]);
+            }
+
+            if ($admissionDate->addMonths($minimumMembershipMonths)->isAfter(today())) {
+                throw ValidationException::withMessages(['member_id' => 'The minimum membership period has not been met.']);
+            }
         }
         $activeLoans = DB::table('loans')->where('member_id', $member->id)->whereIn('status', ['active', 'in_arrears', 'restructured'])->count();
         $approvedApplications = LoanApplication::where('member_id', $member->id)->where('status', 'approved')->where('id', '!=', $application->id ?? 0)->count();
