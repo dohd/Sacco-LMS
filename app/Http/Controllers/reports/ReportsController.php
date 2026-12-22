@@ -151,48 +151,261 @@ class ReportsController extends Controller
         if ($currentMember) {
             $request->merge(['member_id' => $currentMember->id]);
         }
-        $request->validate(['member_id' => 'nullable|integer|exists:members,id']);
+        $request->validate([
+            'member_id' => 'nullable|integer|exists:members,id',
+            'areas' => 'nullable|array',
+            'areas.*' => 'in:shares,loans,savings,dividends',
+            'savings_account_id' => 'nullable|integer|exists:savings_accounts,id',
+            'share_account_id' => 'nullable|integer|exists:share_accounts,id',
+            'loan_id' => 'nullable|integer|exists:loans,id',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d',
+        ]);
+        $selectedAreas = array_values(array_unique((array) $request->input('areas', [])));
+        $areas = $selectedAreas ?: ['shares', 'loans', 'savings', 'dividends'];
+        $areaOptions = ['savings' => 'Savings', 'shares' => 'Shares', 'loans' => 'Loans, repayments and adjustments', 'dividends' => 'Dividends'];
         [$from, $to] = $this->dateRange($request);
+        if (Carbon::parse($from)->gt(Carbon::parse($to))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['to' => 'The end date must be on or after the start date.']);
+        }
         $memberOptions = $currentMember
             ? [$currentMember->id => $currentMember->membership_number . ' — ' . $currentMember->full_name]
             : [];
         if (!$request->filled('member_id')) {
-            return $this->report('Member Statement', 'Choose a member to view their savings, shares, loan releases, and repayment activity.',
-                ['date' => 'Date', 'area' => 'Area', 'account' => 'Account / product', 'type' => 'Activity', 'reference' => 'Reference', 'direction' => 'Direction', 'amount' => 'Amount', 'status' => 'Status'], [], [],
+            return $this->report('Member Statement', 'Choose a member and select activity to include. Leave all activity areas unselected to include savings, shares, loans and loan adjustments, and dividends.',
+                ['date' => 'Date', 'area' => 'Area', 'account' => 'Account / product', 'type' => 'Activity', 'reference' => 'Reference', 'direction' => 'Direction', 'amount' => 'Amount', 'running_balance' => 'Running balance', 'status' => 'Status'], [], [],
                 [['name' => 'member_id', 'label' => 'Member', 'type' => 'select', 'value' => '', 'options' => $memberOptions, 'locked' => (bool) $currentMember],
-                    ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => $from], ['name' => 'to', 'label' => 'To', 'type' => 'date', 'value' => $to]]);
+                    ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => $from], ['name' => 'to', 'label' => 'To', 'type' => 'date', 'value' => $to],
+                    ['name' => 'areas', 'label' => 'Include activity', 'type' => 'multi_select', 'value' => $request->input('areas', []), 'options' => $areaOptions]]);
         }
         $member = DB::table('members')->where('id', $request->input('member_id'))->first();
+        $accountSelections = [
+            'savings_account_id' => ['table' => 'savings_accounts', 'area' => 'savings'],
+            'share_account_id' => ['table' => 'share_accounts', 'area' => 'shares'],
+            'loan_id' => ['table' => 'loans', 'area' => 'loans'],
+        ];
+        $selectedAccountAreas = [];
+        foreach ($accountSelections as $field => $definition) {
+            if ($request->filled($field)) {
+                $belongsToMember = DB::table($definition['table'])->where('id', $request->input($field))->where('member_id', $member->id)->exists();
+                if (!$belongsToMember) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([$field => 'Select an account belonging to this member.']);
+                }
+                $selectedAccountAreas[] = $definition['area'];
+            }
+        }
+        $selectedAreas = array_values(array_unique(array_merge($selectedAreas, $selectedAccountAreas)));
+        $areas = $selectedAreas ?: ['shares', 'loans', 'savings', 'dividends'];
+        $savingsAccountOptions = DB::table('savings_accounts')->where('member_id', $member->id)->orderBy('account_number')->pluck('account_number', 'id')->all();
+        $shareAccountOptions = DB::table('share_accounts')->where('member_id', $member->id)->orderBy('account_number')->pluck('account_number', 'id')->all();
+        $loanOptions = DB::table('loans')->where('member_id', $member->id)->orderBy('loan_number')->pluck('loan_number', 'id')->all();
         $rows = [];
 
+        if (in_array('savings', $areas, true)) {
+        $savingsAccounts = DB::table('savings_accounts as a')->join('savings_products as p', 'p.id', '=', 'a.savings_product_id')
+            ->where('a.member_id', $member->id)->when($request->filled('savings_account_id'), fn ($query) => $query->where('a.id', $request->input('savings_account_id')))
+            ->select('a.id', 'a.account_number', 'p.name as product')->get();
+        foreach ($savingsAccounts as $account) {
+            $previous = DB::table('savings_transactions')->where('savings_account_id', $account->id)
+                ->where('transaction_date', '<', $from)->where('status', 'confirmed')
+                ->orderByDesc('transaction_date')->orderByDesc('id')->first(['running_balance']);
+            if ($previous && $previous->running_balance !== null) {
+                $rows[] = $this->statementOpeningRow($from, 'Savings', $account->account_number . ' / ' . $account->product, $previous->running_balance);
+            }
+        }
         $savings = DB::table('savings_transactions as t')->join('savings_accounts as a', 'a.id', '=', 't.savings_account_id')->join('savings_products as p', 'p.id', '=', 'a.savings_product_id')
-            ->where('a.member_id', $member->id)->whereBetween('t.transaction_date', [$from, $to])->whereIn('t.status', ['confirmed', 'reversed'])
-            ->select('t.transaction_date as date', 'p.name as account', 't.transaction_type as type', 't.transaction_number as reference', 't.direction', 't.amount', 't.status')->get();
+            ->where('a.member_id', $member->id)->when($request->filled('savings_account_id'), fn ($query) => $query->where('a.id', $request->input('savings_account_id')))
+            ->whereBetween('t.transaction_date', [$from, $to])->whereIn('t.status', ['confirmed', 'reversed'])
+            ->select('t.transaction_date as date', DB::raw("CONCAT(a.account_number, ' / ', p.name) as account"), 't.transaction_type as type', 't.transaction_number as reference', 't.direction', 't.amount', 't.running_balance', 't.status')->get();
         foreach ($savings as $row) $rows[] = $this->statementRow($row, 'Savings');
+        }
 
+        if (in_array('shares', $areas, true)) {
+        $shareAccounts = DB::table('share_accounts as a')->join('share_products as p', 'p.id', '=', 'a.share_product_id')
+            ->where('a.member_id', $member->id)->when($request->filled('share_account_id'), fn ($query) => $query->where('a.id', $request->input('share_account_id')))
+            ->select('a.id', 'a.account_number', 'p.name as product')->get();
+        foreach ($shareAccounts as $account) {
+            $previous = DB::table('share_transactions')->where('share_account_id', $account->id)
+                ->where('transaction_date', '<', $from)->where('status', 'confirmed')
+                ->orderByDesc('transaction_date')->orderByDesc('id')->first(['running_balance']);
+            if ($previous && $previous->running_balance !== null) {
+                $rows[] = $this->statementOpeningRow($from, 'Shares', $account->account_number . ' / ' . $account->product, $previous->running_balance);
+            }
+        }
         $shares = DB::table('share_transactions as t')->join('share_accounts as a', 'a.id', '=', 't.share_account_id')->join('share_products as p', 'p.id', '=', 'a.share_product_id')
-            ->where('a.member_id', $member->id)->whereBetween('t.transaction_date', [$from, $to])->whereIn('t.status', ['confirmed', 'reversed'])
-            ->select('t.transaction_date as date', 'p.name as account', 't.transaction_type as type', 't.transaction_number as reference', 't.direction', 't.amount', 't.status')->get();
+            ->where('a.member_id', $member->id)->when($request->filled('share_account_id'), fn ($query) => $query->where('a.id', $request->input('share_account_id')))
+            ->whereBetween('t.transaction_date', [$from, $to])->whereIn('t.status', ['confirmed', 'reversed'])
+            ->select('t.transaction_date as date', DB::raw("CONCAT(a.account_number, ' / ', p.name) as account"), 't.transaction_type as type', 't.transaction_number as reference', 't.direction', 't.amount', 't.running_balance', 't.status')->get();
         foreach ($shares as $row) $rows[] = $this->statementRow($row, 'Shares');
+        }
 
+        if (in_array('loans', $areas, true)) {
+        $loansBeforePeriod = DB::table('loans as l')->where('l.member_id', $member->id)
+            ->when($request->filled('loan_id'), fn ($query) => $query->where('l.id', $request->input('loan_id')))
+            ->select('l.id', 'l.loan_number')->get();
+        foreach ($loansBeforePeriod as $loanBeforePeriod) {
+            $priorRepayment = DB::table('loan_repayments')->where('loan_id', $loanBeforePeriod->id)
+                ->where('payment_date', '<', $from)->where('status', 'confirmed')
+                ->orderByDesc('payment_date')->orderByDesc('id')
+                ->first(['payment_date as date', 'repayment_number as reference', 'schedule_recalculation_snapshot']);
+            $priorDisbursement = DB::table('loan_disbursements')->where('loan_id', $loanBeforePeriod->id)
+                ->where('disbursement_date', '<', $from)->where('status', 'processed')
+                ->orderByDesc('disbursement_date')->orderByDesc('id')
+                ->first(['disbursement_date as date', 'disbursement_number as reference', 'loan_balance_after']);
+            $priorEvents = collect();
+            if ($priorRepayment) {
+                $snapshot = is_array($priorRepayment->schedule_recalculation_snapshot)
+                    ? $priorRepayment->schedule_recalculation_snapshot
+                    : (json_decode($priorRepayment->schedule_recalculation_snapshot ?: '[]', true) ?: []);
+                $priorEvents->push(['date' => $priorRepayment->date, 'reference' => $priorRepayment->reference,
+                    'balance' => data_get($snapshot, 'loan_after.total_outstanding_balance')]);
+            }
+            if ($priorDisbursement) {
+                $priorEvents->push(['date' => $priorDisbursement->date, 'reference' => $priorDisbursement->reference,
+                    'balance' => $priorDisbursement->loan_balance_after]);
+            }
+            $latestPriorEvent = $priorEvents->sortBy([['date', 'asc'], ['reference', 'asc']])->last();
+            if ($latestPriorEvent && $latestPriorEvent['balance'] !== null) {
+                $rows[] = $this->statementOpeningRow($from, 'Loans', 'Loan ' . $loanBeforePeriod->loan_number, $latestPriorEvent['balance']);
+            }
+        }
         $repayments = DB::table('loan_repayments as t')->join('loans as l', 'l.id', '=', 't.loan_id')
-            ->where('t.member_id', $member->id)->whereBetween('t.payment_date', [$from, $to])->whereIn('t.status', ['confirmed', 'reversed'])
-            ->select('t.payment_date as date', DB::raw("CONCAT('Loan ', l.loan_number) as account"), DB::raw("'repayment' as type"), 't.repayment_number as reference', DB::raw("'debit' as direction"), 't.amount_paid as amount', 't.status')->get();
-        foreach ($repayments as $row) $rows[] = $this->statementRow($row, 'Loans');
+            ->where('t.member_id', $member->id)->when($request->filled('loan_id'), fn ($query) => $query->where('l.id', $request->input('loan_id')))
+            ->whereBetween('t.payment_date', [$from, $to])->whereIn('t.status', ['confirmed', 'reversed'])
+            ->select('t.id', 't.loan_id', 't.payment_date as date', DB::raw("CONCAT('Loan ', l.loan_number) as account"), DB::raw("'repayment' as type"), 't.repayment_number as reference', DB::raw("'debit' as direction"), 't.amount_paid as amount', 't.schedule_recalculation_snapshot', 't.status')->get();
+        $loanBalanceAfter = [];
+        foreach ($repayments as $repayment) {
+            $snapshot = is_array($repayment->schedule_recalculation_snapshot)
+                ? $repayment->schedule_recalculation_snapshot
+                : (json_decode($repayment->schedule_recalculation_snapshot ?: '[]', true) ?: []);
+            $loanBalanceAfter[$repayment->id] = data_get($snapshot, 'loan_after.total_outstanding_balance');
+        }
+        foreach ($repayments as $row) {
+            $row->running_balance = $row->status === 'confirmed' ? ($loanBalanceAfter[$row->id] ?? null) : null;
+            $rows[] = $this->statementRow($row, 'Loans');
+        }
 
         $disbursements = DB::table('loan_disbursements as d')->join('loans as l', 'l.id', '=', 'd.loan_id')
-            ->where('l.member_id', $member->id)->whereBetween('d.disbursement_date', [$from, $to])->whereIn('d.status', ['processed', 'reversed'])
-            ->select('d.disbursement_date as date', DB::raw("CONCAT('Loan ', l.loan_number) as account"), DB::raw("'disbursement' as type"), 'd.disbursement_number as reference', DB::raw("'credit' as direction"), 'd.net_amount as amount', 'd.status')->get();
+            ->where('l.member_id', $member->id)->when($request->filled('loan_id'), fn ($query) => $query->where('l.id', $request->input('loan_id')))
+            ->whereBetween('d.disbursement_date', [$from, $to])->whereIn('d.status', ['processed', 'reversed'])
+            ->select('d.disbursement_date as date', DB::raw("CONCAT('Loan ', l.loan_number) as account"), DB::raw("'disbursement' as type"), 'd.disbursement_number as reference', DB::raw("'credit' as direction"), 'd.net_amount as amount', 'd.loan_balance_after as running_balance', 'd.status')->get();
         foreach ($disbursements as $row) $rows[] = $this->statementRow($row, 'Loans');
-        usort($rows, function ($a, $b) { return [$a['date'], $a['reference']] <=> [$b['date'], $b['reference']]; });
+        }
 
-        return $this->report('Member Statement — ' . $member->membership_number . ' · ' . trim($member->first_name . ' ' . $member->last_name), 'Subledger activity for the selected period. Savings and share flows are member-account directions; loan payments and releases are shown separately.',
-            ['date' => 'Date', 'area' => 'Area', 'account' => 'Account / product', 'type' => 'Activity', 'reference' => 'Reference', 'direction' => 'Direction', 'amount' => 'Amount', 'status' => 'Status'], $rows,
-            [['label' => 'Current savings', 'value' => (float) DB::table('savings_accounts')->where('member_id', $member->id)->sum('ledger_balance')],
-                ['label' => 'Current shares', 'value' => (float) DB::table('share_accounts')->where('member_id', $member->id)->sum('share_balance')],
-                ['label' => 'Current loan outstanding', 'value' => (float) DB::table('loans')->where('member_id', $member->id)->sum('total_outstanding_balance')]],
+        if (in_array('dividends', $areas, true)) {
+            $dividends = DB::table('dividend_allocations as a')
+                ->join('dividend_runs as r', 'r.id', '=', 'a.dividend_run_id')
+                ->join('share_accounts as s', 's.id', '=', 'a.share_account_id')
+                ->where('a.member_id', $member->id)
+                ->when($request->filled('share_account_id'), fn ($query) => $query->where('a.share_account_id', $request->input('share_account_id')))
+                ->where('r.status', 'posted')->where('a.status', '!=', 'cancelled')
+                ->whereRaw('COALESCE(a.paid_date, r.declaration_date, r.period_end) BETWEEN ? AND ?', [$from, $to])
+                ->selectRaw("COALESCE(a.paid_date, r.declaration_date, r.period_end) as date, CONCAT(s.account_number, ' / Dividend') as account, COALESCE(a.payment_reference, r.run_number) as reference, a.gross_dividend, a.withholding_tax, a.other_deductions, a.status")
+                ->get();
+            foreach ($dividends as $row) {
+                $dividendRows = [['type' => 'Dividend declared (gross)', 'amount' => (float) $row->gross_dividend, 'direction' => 'In to member']];
+                if ((float) $row->withholding_tax > 0) $dividendRows[] = ['type' => 'Dividend withholding tax', 'amount' => (float) $row->withholding_tax, 'direction' => 'Out from member'];
+                if ((float) $row->other_deductions > 0) $dividendRows[] = ['type' => 'Dividend deductions', 'amount' => (float) $row->other_deductions, 'direction' => 'Out from member'];
+                foreach ($dividendRows as $index => $dividendRow) {
+                    $rows[] = ['date' => $row->date, 'area' => 'Dividends', 'account' => $row->account, 'type' => $dividendRow['type'],
+                        'reference' => $row->reference . ' / ' . ($index + 1), 'direction' => $dividendRow['direction'], 'amount' => $dividendRow['amount'],
+                        'running_balance' => null, 'status' => ucfirst($row->status)];
+                }
+            }
+        }
+
+        if (in_array('loans', $areas, true)) {
+            $adjustments = DB::table('journal_entries as e')->join('journal_entry_lines as jl', 'jl.journal_entry_id', '=', 'e.id')
+                ->join('loans as l', 'l.id', '=', 'jl.loan_id')
+                ->where('jl.member_id', $member->id)->where('l.member_id', $member->id)
+                ->whereIn('e.event_type', ['loan_penalty', 'loan_write_off', 'loan_interest_schedule_adjustment', 'loan_early_settlement_interest_waiver', 'loan_restructure_interest'])
+                ->whereIn('e.status', ['posted', 'reversed'])
+                ->whereBetween('e.transaction_date', [$from, $to])
+                ->when($request->filled('loan_id'), fn ($query) => $query->where('l.id', $request->input('loan_id')))
+                ->select('e.id', 'e.event_type', 'e.transaction_date as date', 'e.reference_number as reference', 'e.status', 'e.source_id', 'l.id as loan_id', 'l.loan_number')
+                ->selectRaw('SUM(jl.debit) as debit_total, SUM(jl.credit) as credit_total')
+                ->groupBy('e.id', 'e.event_type', 'e.transaction_date', 'e.reference_number', 'e.status', 'e.source_id', 'l.id', 'l.loan_number')->get();
+            foreach ($adjustments as $adjustment) {
+                $amount = 0.0;
+                $direction = 'Increase to loan balance';
+                if ($adjustment->event_type === 'loan_penalty') {
+                    $amount = (float) $adjustment->debit_total;
+                } elseif ($adjustment->event_type === 'loan_write_off') {
+                    $receivableAccounts = DB::table('loans as l')->join('loan_applications as a', 'a.id', '=', 'l.loan_application_id')
+                        ->join('loan_products as p', 'p.id', '=', 'a.loan_product_id')->where('l.id', $adjustment->loan_id)
+                        ->first(['p.loan_principal_account_id', 'p.interest_receivable_account_id', 'p.fee_receivable_account_id', 'p.penalty_receivable_account_id']);
+                    $accountIds = $receivableAccounts ? array_filter(array_values((array) $receivableAccounts)) : [];
+                    $amount = $accountIds
+                        ? (float) DB::table('journal_entry_lines')->where('journal_entry_id', $adjustment->id)->whereIn('chart_of_account_id', $accountIds)->sum('credit')
+                        : (float) $adjustment->debit_total;
+                    $direction = 'Decrease to loan balance';
+                } elseif ($adjustment->event_type === 'loan_interest_schedule_adjustment') {
+                    $amount = (float) DB::table('loan_repayment_schedules')->where('id', $adjustment->source_id)->value('interest_adjustment_amount');
+                    $direction = $amount < 0 ? 'Decrease to loan balance' : 'Increase to loan balance';
+                    $amount = abs($amount);
+                } elseif ($adjustment->event_type === 'loan_early_settlement_interest_waiver') {
+                    $amount = (float) DB::table('loan_repayments')->where('id', $adjustment->source_id)->value('interest_waived');
+                    $direction = 'Decrease to loan balance';
+                } else {
+                    $interestReceivableAccount = DB::table('loans as l')->join('loan_applications as a', 'a.id', '=', 'l.loan_application_id')
+                        ->join('loan_products as p', 'p.id', '=', 'a.loan_product_id')->where('l.id', $adjustment->loan_id)
+                        ->value('p.interest_receivable_account_id');
+                    $signedAdjustment = $interestReceivableAccount
+                        ? (float) DB::table('journal_entry_lines')->where('journal_entry_id', $adjustment->id)
+                            ->where('chart_of_account_id', $interestReceivableAccount)->sum(DB::raw('debit - credit'))
+                        : 0.0;
+                    $direction = $signedAdjustment < 0 ? 'Decrease to loan balance' : 'Increase to loan balance';
+                    $amount = abs($signedAdjustment);
+                }
+                if ($amount <= 0) continue;
+                $rows[] = ['date' => $adjustment->date, 'area' => 'Loans', 'account' => 'Loan ' . $adjustment->loan_number,
+                    'type' => ucfirst(str_replace('_', ' ', $adjustment->event_type)), 'reference' => $adjustment->reference ?: '—',
+                    'direction' => $direction, 'amount' => round($amount, 2), 'running_balance' => null,
+                    'status' => ucfirst($adjustment->status)];
+            }
+        }
+        usort($rows, function ($a, $b) {
+            return [$a['date'], $a['type'] === 'Balance b/f' ? 0 : 1, $a['reference']]
+                <=> [$b['date'], $b['type'] === 'Balance b/f' ? 0 : 1, $b['reference']];
+        });
+        $runningBalances = [];
+        foreach ($rows as &$row) {
+            $balanceKey = $row['area'] . '|' . $row['account'];
+            if ($row['type'] === 'Balance b/f') {
+                $runningBalances[$balanceKey] = $row['running_balance'];
+                continue;
+            }
+            if ($row['status'] === 'Reversed') {
+                $row['running_balance'] = null;
+                continue;
+            }
+
+            $direction = strtolower($row['direction']);
+            $delta = in_array($direction, ['credit', 'in', 'in to member'], true)
+                ? (float) $row['amount']
+                : (in_array($direction, ['debit', 'out', 'out from member', 'decrease to loan balance'], true)
+                    ? -(float) $row['amount']
+                    : (in_array($direction, ['increase to loan balance'], true) ? (float) $row['amount'] : 0.0));
+            $runningBalances[$balanceKey] = round(($runningBalances[$balanceKey] ?? 0) + $delta, 2);
+            $row['running_balance'] = $runningBalances[$balanceKey];
+        }
+        unset($row);
+
+        $summary = [];
+        if (in_array('savings', $areas, true)) $summary[] = ['label' => 'Current savings balance', 'value' => (float) DB::table('savings_accounts')->where('member_id', $member->id)->when($request->filled('savings_account_id'), fn ($query) => $query->where('id', $request->input('savings_account_id')))->sum('ledger_balance')];
+        if (in_array('shares', $areas, true)) $summary[] = ['label' => 'Current shares balance', 'value' => (float) DB::table('share_accounts')->where('member_id', $member->id)->when($request->filled('share_account_id'), fn ($query) => $query->where('id', $request->input('share_account_id')))->sum('share_balance')];
+        if (in_array('loans', $areas, true)) $summary[] = ['label' => 'Current loan outstanding', 'value' => (float) DB::table('loans')->where('member_id', $member->id)->when($request->filled('loan_id'), fn ($query) => $query->where('id', $request->input('loan_id')))->sum('total_outstanding_balance')];
+
+        return $this->report('Member Statement', 'Balance b/f appears only when a prior snapshot exists. Running balances are cumulative by account from that balance or from zero when no b/f is available; reversed entries are excluded. Posted dividends show the gross allocation and any withholding tax or other deductions as separate rows. Loan penalty assessments, interest schedule adjustments, early-settlement waivers and write-offs are included with loan activity. Account numbers identify each savings or share ledger.',
+            ['date' => 'Date', 'area' => 'Area', 'account' => 'Account / product', 'type' => 'Activity', 'reference' => 'Reference', 'direction' => 'Direction', 'amount' => 'Amount', 'running_balance' => 'Running balance', 'status' => 'Status'], $rows,
+            $summary,
             [['name' => 'member_id', 'label' => 'Member', 'type' => 'select', 'value' => $member->id, 'options' => $memberOptions, 'locked' => (bool) $currentMember],
-                ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => $from], ['name' => 'to', 'label' => 'To', 'type' => 'date', 'value' => $to]]);
+                ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => $from],
+                ['name' => 'to', 'label' => 'To', 'type' => 'date', 'value' => $to],
+                ['name' => 'areas', 'label' => 'Include activity', 'type' => 'multi_select', 'value' => $selectedAreas, 'options' => $areaOptions],
+                ['name' => 'savings_account_id', 'label' => 'Savings account', 'type' => 'select', 'visible_for_area' => 'savings', 'value' => $request->input('savings_account_id'), 'options' => ['' => 'All savings accounts'] + $savingsAccountOptions],
+                ['name' => 'share_account_id', 'label' => 'Share account', 'type' => 'select', 'visible_for_area' => 'shares,dividends', 'value' => $request->input('share_account_id'), 'options' => ['' => 'All share accounts'] + $shareAccountOptions],
+                ['name' => 'loan_id', 'label' => 'Loan account', 'type' => 'select', 'visible_for_area' => 'loans', 'value' => $request->input('loan_id'), 'options' => ['' => 'All loans'] + $loanOptions]]);
     }
 
     public function memberListing(Request $request)
@@ -338,8 +551,16 @@ class ReportsController extends Controller
 
     private function statementRow($row, string $area): array
     {
+        $runningBalance = $row->status === 'reversed' ? null : ($row->running_balance ?? null);
         return ['date' => $row->date, 'area' => $area, 'account' => $row->account, 'type' => ucfirst(str_replace('_', ' ', $row->type)), 'reference' => $row->reference,
-            'direction' => ucfirst($row->direction), 'amount' => (float) $row->amount, 'status' => ucfirst($row->status)];
+            'direction' => $area === 'Loans' ? ($row->type === 'disbursement' ? 'In to member' : 'Out from member') : ucfirst($row->direction),
+            'amount' => (float) $row->amount, 'running_balance' => $runningBalance, 'status' => ucfirst($row->status)];
+    }
+
+    private function statementOpeningRow(string $date, string $area, string $account, $balance): array
+    {
+        return ['date' => $date, 'area' => $area, 'account' => $account, 'type' => 'Balance b/f', 'reference' => 'Opening balance',
+            'direction' => '—', 'amount' => null, 'running_balance' => $balance, 'status' => 'Brought forward'];
     }
 
     private function report(string $title, string $description, array $columns, array $rows, array $summary = [], array $filters = [], array $groups = [])

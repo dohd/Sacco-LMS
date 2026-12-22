@@ -165,7 +165,11 @@ class LoanDisbursementsController extends Controller
                     'maturity_date' => $schedules->isNotEmpty() ? $schedules->last()->fresh()->due_date : null,
                     'disbursed_by' => auth()->id()]);
             }
-            $record->update(['status' => $status, 'processed_by' => auth()->id(), 'processed_at' => now()]);
+            $disbursementUpdate = ['status' => $status, 'processed_by' => auth()->id(), 'processed_at' => now()];
+            if ($status === 'processed') {
+                $disbursementUpdate['loan_balance_after'] = round((float) $loan->fresh()->total_outstanding_balance, 2);
+            }
+            $record->update($disbursementUpdate);
             if ($status === 'processed') {
                 // Post the payout to the general ledger; any failure rolls back the disbursement.
                 if (optional($record->loanApplication)->top_up_loan_id) {

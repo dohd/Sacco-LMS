@@ -314,6 +314,17 @@ class LoanRepaymentConfirmationService
         /*
          * Update the parent repayment execution entity ledger state
          */
+        $snapshot = $scheduleRecalculation
+            ? $scheduleRecalculation['snapshot']
+            : [
+                'old_schedules' => [],
+                'created_schedule_ids' => [],
+                'loan_before' => $loanBefore,
+            ];
+        $snapshot['loan_after'] = [
+            'total_outstanding_balance' => round($newTotalOutstanding, 2),
+        ];
+
         $repayment->update([
             'loan_status_before' => $loan->status,
             'principal_amount' => round($principalAmount, 2),
@@ -322,13 +333,7 @@ class LoanRepaymentConfirmationService
             'penalty_amount' => round($penaltyAmount, 2),
             'interest_waived' => round($interestWaived, 2),
             'unallocated_amount' => round($unallocatedAmount, 2),
-            'schedule_recalculation_snapshot' => $scheduleRecalculation
-                ? $scheduleRecalculation['snapshot']
-                : [
-                    'old_schedules' => [],
-                    'created_schedule_ids' => [],
-                    'loan_before' => $loanBefore,
-                ],
+            'schedule_recalculation_snapshot' => $snapshot,
             'status' => 'confirmed',
         ]);
 

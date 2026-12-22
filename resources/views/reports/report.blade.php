@@ -26,7 +26,7 @@
             <div class="card-body pt-3">
                 <form method="GET" action="{{ url()->current() }}" class="row g-3 align-items-end">
                     @foreach ($filters as $filter)
-                        <div class="col-md-3">
+                        <div class="col-md-3 @if ($filter['type'] === 'multi_select') col-md-12 @endif" @if (!empty($filter['visible_for_area'])) data-area-filter="{{ $filter['visible_for_area'] }}" @endif>
                             <label class="form-label" for="{{ $filter['name'] }}">{{ $filter['label'] }}</label>
 
                             @if ($filter['type'] === 'select')
@@ -52,6 +52,17 @@
                                 @if (!empty($filter['locked']))
                                     <input type="hidden" name="{{ $filter['name'] }}" value="{{ $filter['value'] }}">
                                 @endif
+                            @elseif ($filter['type'] === 'multi_select')
+                                @php($selectedFilterValues = array_map('strval', (array) ($filter['value'] ?? [])))
+                                <div class="border rounded p-2">
+                                    @foreach ($filter['options'] as $value => $label)
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="{{ $filter['name'] }}_{{ $value }}" name="{{ $filter['name'] }}[]" value="{{ $value }}" @checked(in_array((string) $value, $selectedFilterValues, true))>
+                                            <label class="form-check-label" for="{{ $filter['name'] }}_{{ $value }}">{{ $label }}</label>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <small class="text-muted">Leave all unchecked to include all areas.</small>
                             @else
                                 <input
                                     class="form-control"
@@ -147,7 +158,7 @@
                                         <td>
                                             {{ is_numeric($value) && in_array($key, [
                                                 'debit', 'credit', 'amount', 'balance', 'scheduled', 'actual',
-                                                'variance', 'outstanding', 'overdue', 'exposure', 'gross',
+                                                'variance', 'outstanding', 'overdue', 'exposure', 'gross', 'running_balance',
                                                 'deductions', 'net',
                                             ], true)
                                                 ? number_format((float) $value, 2)
@@ -191,4 +202,24 @@
             }
         }
     </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.report-filters form').forEach(function (form) {
+                var areaInputs = Array.from(form.querySelectorAll('input[name="areas[]"]'));
+                var scopedFilters = Array.from(form.querySelectorAll('[data-area-filter]'));
+                if (!areaInputs.length || !scopedFilters.length) return;
+
+                function updateAccountFilters() {
+                    var selectedAreas = areaInputs.filter(function (input) { return input.checked; }).map(function (input) { return input.value; });
+                    scopedFilters.forEach(function (filter) {
+                        var areas = (filter.dataset.areaFilter || '').split(',').map(function (area) { return area.trim(); });
+                        filter.classList.toggle('d-none', selectedAreas.length > 0 && !areas.some(function (area) { return selectedAreas.includes(area); }));
+                    });
+                }
+
+                areaInputs.forEach(function (input) { input.addEventListener('change', updateAccountFilters); });
+                updateAccountFilters();
+            });
+        });
+    </script>
 @endsection
