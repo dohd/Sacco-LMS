@@ -89,7 +89,15 @@ class SavingsProductsController extends Controller
 
         $validated['allows_premature_withdrawal'] = $validated['allows_premature_withdrawal'] ?? null;
         $validated['auto_rollover'] = $validated['auto_rollover'] ?? null;
-        $validated['can_secure_loan'] = $request->boolean('can_secure_loan');
+        $validated['allows_withdrawals'] = $validated['product_type'] === 'compulsory'
+            ? false
+            : ($validated['product_type'] === 'fixed_deposit' ? true : $request->boolean('allows_withdrawals'));
+        if ($validated['product_type'] === 'compulsory') {
+            $validated['withdrawal_notice_days'] = 0;
+        }
+        $validated['can_secure_loan'] = $validated['product_type'] === 'fixed_deposit'
+            ? false
+            : $request->boolean('can_secure_loan');
         $validated['refundable_on_member_exit'] = $request->boolean('refundable_on_member_exit');
         if ($validated['refundable_on_member_exit'] && $validated['product_type'] === 'fixed_deposit') {
             throw ValidationException::withMessages(['refundable_on_member_exit' => 'Fixed deposits cannot use the member exit refund rule; process them under their maturity terms.']);
@@ -306,7 +314,15 @@ class SavingsProductsController extends Controller
 
         $validated['allows_premature_withdrawal'] = $validated['allows_premature_withdrawal'] ?? null;
         $validated['auto_rollover'] = $validated['auto_rollover'] ?? null;
-        $validated['can_secure_loan'] = $request->boolean('can_secure_loan');
+        $validated['allows_withdrawals'] = $validated['product_type'] === 'compulsory'
+            ? false
+            : ($validated['product_type'] === 'fixed_deposit' ? true : $request->boolean('allows_withdrawals'));
+        if ($validated['product_type'] === 'compulsory') {
+            $validated['withdrawal_notice_days'] = 0;
+        }
+        $validated['can_secure_loan'] = $validated['product_type'] === 'fixed_deposit'
+            ? false
+            : $request->boolean('can_secure_loan');
         $validated['refundable_on_member_exit'] = $request->boolean('refundable_on_member_exit');
         if ($validated['refundable_on_member_exit'] && $validated['product_type'] === 'fixed_deposit') {
             throw ValidationException::withMessages(['refundable_on_member_exit' => 'Fixed deposits cannot use the member exit refund rule; process them under their maturity terms.']);

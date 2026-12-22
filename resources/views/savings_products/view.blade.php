@@ -137,9 +137,11 @@
                     <div class="card-body">
                         <div class="row g-3">
                             <div class="col-sm-6">
-                                <div class="text-muted small">Withdrawals</div>
+                                <div class="text-muted small">{{ $savingsProduct->product_type === 'fixed_deposit' ? 'Withdrawal eligibility' : 'Withdrawals' }}</div>
                                 <div>
-                                    @if($savingsProduct->allows_withdrawals)
+                                    @if($savingsProduct->product_type === 'fixed_deposit')
+                                        <span class="badge bg-info">Controlled by fixed-deposit maturity rules</span>
+                                    @elseif($savingsProduct->allows_withdrawals)
                                         <span class="badge bg-success">Allowed</span>
                                     @else
                                         <span class="badge bg-danger">Not Allowed</span>
@@ -246,9 +248,11 @@
                                 </div>
                             </div>
                             <div class="col-sm-6">
-                                <div class="text-muted small">Can Secure Loan</div>
+                                <div class="text-muted small">{{ $savingsProduct->product_type === 'fixed_deposit' ? 'Loan security' : 'Can Secure Loan' }}</div>
                                 <div>
-                                    @if($savingsProduct->can_secure_loan)
+                                    @if($savingsProduct->product_type === 'fixed_deposit')
+                                        <span class="badge bg-secondary">Not eligible under current rules</span>
+                                    @elseif($savingsProduct->can_secure_loan)
                                         <span class="badge bg-success">Yes</span>
                                     @else
                                         <span class="badge bg-secondary">No</span>

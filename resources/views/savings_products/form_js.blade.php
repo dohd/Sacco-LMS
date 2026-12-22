@@ -61,13 +61,31 @@ $(function () {
     }
 
     function toggleWithdrawalRules() {
+        const compulsory = $('#product_type').val() === 'compulsory';
+        const fixedDeposit = $('#product_type').val() === 'fixed_deposit';
         const allowed = $('#allows_withdrawals').is(':checked');
 
-        $('#withdrawalNoticeContainer').toggleClass('d-none', !allowed);
-        $('#withdrawal_notice_days').prop('disabled', !allowed);
+        $('#withdrawalRuleSettings').toggleClass('d-none', compulsory || fixedDeposit);
+        $('#compulsoryWithdrawalNotice').toggleClass('d-none', !compulsory);
+        $('#fixedDepositWithdrawalNotice').toggleClass('d-none', !fixedDeposit);
+        $('#withdrawalNoticeContainer').toggleClass('d-none', compulsory || (!fixedDeposit && !allowed));
+        $('#withdrawal_notice_days').prop('disabled', compulsory || (!fixedDeposit && !allowed));
 
-        if (!allowed) {
+        if (compulsory || (!fixedDeposit && !allowed)) {
             $('#withdrawal_notice_days').val(0);
+        }
+
+        if (compulsory) {
+            $('#allows_withdrawals').prop('checked', false);
+        }
+    }
+
+    function toggleLoanSecuritySetting() {
+        const fixedDeposit = $('#product_type').val() === 'fixed_deposit';
+        $('#loanSecuritySetting').toggleClass('d-none', fixedDeposit);
+        $('#fixedDepositSecurityNotice').toggleClass('d-none', !fixedDeposit);
+        if (fixedDeposit) {
+            $('#can_secure_loan').prop('checked', false);
         }
     }
 
@@ -185,9 +203,13 @@ $(function () {
     }
 
     $('#product_type').on('change', toggleFixedDepositSection);
+    $('#product_type').on('change', toggleWithdrawalRules);
+    $('#product_type').on('change', toggleLoanSecuritySetting);
     $('#allows_premature_withdrawal').on('change', togglePrematureWithdrawal);
     $('#auto_rollover').on('change', toggleRollover);
     $('#allows_withdrawals').on('change', toggleWithdrawalRules);
+    toggleWithdrawalRules();
+    toggleLoanSecuritySetting();
     $('#is_active').on('change', updateProductStatus);
 
     $('#savingsProductForm').on('submit', function (e) {

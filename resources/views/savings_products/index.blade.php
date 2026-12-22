@@ -14,7 +14,7 @@
                             <th>NAME</th>
                             <th>PRODUCT TYPE</th>
                             <th>MIN MONTHLY CONTRIBUTION</th>
-                            <th>ALLOWS WITHDRAWALS</th>
+                            <th>WITHDRAWAL RULE</th>
                             <th>WITHDRAWAL NOTICE DAYS</th>
                             <th>STATUS</th> 
                             <th>ACTION</th>                          
@@ -29,7 +29,7 @@
                                     <td>{{ $row->name }}</td>
                                     <td>{{ $row->product_type }}</td>
                                     <td>{{ $row->minimum_monthly_contribution }}</td>
-                                    <td>{{ $row->allows_withdrawals }}</td>
+                                    <td>{{ $row->product_type === 'fixed_deposit' ? 'Fixed deposit terms' : ($row->allows_withdrawals ? 'Allowed' : 'Not allowed') }}</td>
                                     <td>{{ $row->withdrawal_notice_days }}</td>
                                     <td>{{ $row->is_active? 'Active' : 'Inactive' }}</td>
                                     <td>{!! $row->action_buttons !!}</td>                                    

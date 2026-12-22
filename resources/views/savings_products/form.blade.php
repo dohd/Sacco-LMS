@@ -534,7 +534,7 @@
                 @enderror
             </div>
 
-            <div class="col-md-4 mb-3">
+            <div id="loanSecuritySetting" class="col-md-4 mb-3 {{ old('product_type', $savingsProduct->product_type ?? '') === 'fixed_deposit' ? 'd-none' : '' }}">
                 <label class="form-label">Can Secure Loan</label>
 
                 <input type="hidden" name="can_secure_loan" value="0">
@@ -555,12 +555,15 @@
                     Compulsory and voluntary savings products can secure loans. Only pledged amounts are held; fixed deposits are not eligible.
                 </small>
             </div>
+            <div id="fixedDepositSecurityNotice" class="col-md-4 mb-3 {{ old('product_type', $savingsProduct->product_type ?? '') === 'fixed_deposit' ? '' : 'd-none' }}">
+                <div class="alert alert-info mb-0">Fixed deposits cannot secure loans under the current loan security rules.</div>
+            </div>
 
         </div>
 
         <div class="row">
+            <div id="withdrawalRuleSettings" class="col-md-4 mb-3 {{ in_array(old('product_type', $savingsProduct->product_type ?? ''), ['compulsory', 'fixed_deposit'], true) ? 'd-none' : '' }}">
 
-            <div class="col-md-4 mb-3">
                 <label class="form-label">Allows Withdrawals</label>
 
                 <input type="hidden" name="allows_withdrawals" value="0">
@@ -597,6 +600,12 @@
                 @enderror
             </div>
 
+        </div>
+        <div id="compulsoryWithdrawalNotice" class="alert alert-info mb-0 {{ old('product_type', $savingsProduct->product_type ?? '') === 'compulsory' ? '' : 'd-none' }}">
+            Compulsory Savings do not allow regular withdrawals. Eligible balances can still be settled through the member exit workflow.
+        </div>
+        <div id="fixedDepositWithdrawalNotice" class="alert alert-info mb-0 {{ old('product_type', $savingsProduct->product_type ?? '') === 'fixed_deposit' ? '' : 'd-none' }}">
+            Fixed deposit withdrawals follow the maturity, premature withdrawal, penalty, and notice settings above.
         </div>
 
     </div>
