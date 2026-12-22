@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoanApplications\Loan;
 use App\Models\LoanApplications\LoanRepayment;
 use App\Models\LoanApplications\LoanRepaymentSchedule;
+use App\Models\LoanApplications\LoanRestructure;
 use App\Services\JournalPostingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +65,18 @@ class LoansController extends Controller
         ]);
         
         return view('loans.view', compact('loan'));
+    }
+
+    public function showRestructure(LoanRestructure $restructure)
+    {
+        $this->requireSaccoPermission('restructure-loan');
+        $restructure->load(['loan.member', 'performedBy']);
+        $isLatest = (int) LoanRestructure::where('loan_id', $restructure->loan_id)->max('id') === (int) $restructure->id;
+        $schedules = $isLatest ? LoanRepaymentSchedule::where('loan_id', $restructure->loan_id)
+            ->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+            ->orderBy('installment_number')->get() : collect();
+
+        return view('loans.restructures.show', compact('restructure', 'schedules', 'isLatest'));
     }
 
     /**
@@ -175,13 +188,13 @@ class LoansController extends Controller
         ]);
 
         try {
-            app(\App\Services\LoanRestructuringService::class)->restructure(
+            $restructure = app(\App\Services\LoanRestructuringService::class)->restructure(
                 $loan,
                 (int) $validated['remaining_months'],
                 $validated['first_repayment_date'],
                 $validated['reason']
             );
-            return redirect()->route('loans.show', $loan)->with('success', 'The forward repayment schedule was created without changing the outstanding balances.');
+            return redirect()->route('loan_restructures.show', $restructure)->with('success', 'The forward repayment schedule was created without changing the principal balance. Review the new interest and installment breakdown below.');
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Exception $e) {
