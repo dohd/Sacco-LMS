@@ -164,17 +164,6 @@
                                 </div>
                             </div>
                             <div class="col-sm-6">
-                                <div class="text-muted small">Refund on member exit</div>
-                                <div>
-                                    @if($savingsProduct->refundable_on_member_exit)
-                                        <span class="badge bg-success">Eligible for full-balance exit settlement</span>
-                                        <div class="small text-muted">{{ $savingsProduct->member_exit_notice_days }} days notice</div>
-                                    @else
-                                        <span class="badge bg-secondary">Not eligible</span>
-                                    @endif
-                                </div>
-                            </div>
-                            <div class="col-sm-6">
                                 <div class="text-muted small">Partial Withdrawals</div>
                                 <div>
                                     @if($savingsProduct->allows_partial_withdrawals)

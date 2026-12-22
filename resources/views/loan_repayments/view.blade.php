@@ -1,8 +1,32 @@
 @extends('layouts.core')
-@section('title', 'Create | Loan Repayments')
+@section('title', 'View | Loan Repayments')
 
 @section('content')
     @include('loan_repayments.partial.header')
+    @php
+        $scheduledPrincipal = (float) $loanRepayment->allocations->sum('principal_allocated');
+        $principalPrepayment = max(0, round((float) $loanRepayment->principal_amount - $scheduledPrincipal, 2));
+        $activePaymentAmount = $loanRepayment->status === 'confirmed'
+            ? max(0, (float) $loanRepayment->amount_paid - (float) $loanRepayment->unallocated_amount)
+            : 0;
+        $balanceAfterPaymentAmountOnly = $loanBalanceBefore !== null
+            ? max(0, (float) $loanBalanceBefore - $activePaymentAmount)
+            : null;
+        $scheduleBalanceAdjustment = $balanceAfterPaymentAmountOnly !== null && $loanBalanceAfter !== null
+            ? round((float) $loanBalanceAfter - $balanceAfterPaymentAmountOnly, 2)
+            : null;
+        $oldScheduleRows = collect(data_get($loanRepayment->schedule_recalculation_snapshot, 'old_schedules', []));
+        $oldFutureInterestTotal = $oldScheduleRows->sum(function ($schedule) {
+            return data_get($schedule, 'future_interest_due') !== null
+                ? (float) data_get($schedule, 'future_interest_due')
+                : (float) data_get($schedule, 'interest_due', 0);
+        });
+        $newFutureInterestTotal = $recalculatedSchedules->sum(function ($schedule) {
+            return $schedule->future_interest_due !== null
+                ? (float) $schedule->future_interest_due
+                : (float) $schedule->interest_due;
+        });
+    @endphp
     <div class="container-fluid">
         {{-- Header --}}
         <div class="d-flex justify-content-between align-items-center mb-4">
@@ -146,7 +170,7 @@
                             Member
                         </label>
                         <div class="fw-semibold">
-                            {{ optional($loanRepayment->member)->name ?? '—' }}
+                            {{ optional($loanRepayment->member)->full_name ?? '—' }}
                         </div>
                     </div>
                     <div class="col-md-4 mb-3">
@@ -343,6 +367,132 @@
                 </table>
             </div>
         </div>
+        @if(in_array($loanRepayment->status, ['confirmed', 'reversed'], true))
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-6">
+                            <div class="text-muted small">
+                                {{ $loanRepayment->status === 'reversed' ? 'Reversed extra principal' : 'Extra principal applied' }}
+                            </div>
+                            <h5 class="mb-1 text-primary">KES {{ number_format($principalPrepayment, 2) }}</h5>
+                            <div class="small text-muted">
+                                @if($loanRepayment->status === 'reversed')
+                                    This amount was applied directly to the loan balance before the repayment was reversed.
+                                @else
+                                    Applied directly to the loan balance; it does not appear as an installment allocation above.
+                                @endif
+                            </div>
+                        </div>
+                        <div class="col-md-6 text-md-end">
+                            <div class="text-muted small">Balance movement</div>
+                            @if($loanRepayment->status === 'confirmed' && $loanBalanceBefore !== null && $balanceAfterPaymentAmountOnly !== null && $loanBalanceAfter !== null)
+                                <div class="small text-muted">Starting balance</div>
+                                <div class="fw-semibold">KES {{ number_format((float) $loanBalanceBefore, 2) }}</div>
+                                <div class="small text-muted mt-1">Less payment applied</div>
+                                <div class="fw-semibold">− KES {{ number_format($activePaymentAmount, 2) }}</div>
+                                <div class="small text-muted mt-1">After payment, before schedule update</div>
+                                <div class="fw-semibold">KES {{ number_format($balanceAfterPaymentAmountOnly, 2) }}</div>
+                                <div class="small text-muted mt-1">Schedule / interest adjustment</div>
+                                <div class="fw-semibold {{ $scheduleBalanceAdjustment < 0 ? 'text-success' : ($scheduleBalanceAdjustment > 0 ? 'text-warning' : '') }}">
+                                    {{ $scheduleBalanceAdjustment < 0 ? '−' : ($scheduleBalanceAdjustment > 0 ? '+' : '') }} KES {{ number_format(abs($scheduleBalanceAdjustment), 2) }}
+                                </div>
+                                <div class="small text-muted mt-1">Balance after repayment and schedule update</div>
+                                <h5 class="mb-0">KES {{ number_format((float) $loanBalanceAfter, 2) }}</h5>
+                            @elseif($loanRepayment->status === 'reversed' && $loanBalanceBefore !== null)
+                                <h5 class="mb-1">KES {{ number_format((float) $loanBalanceBefore, 2) }}</h5>
+                                <div class="small text-muted">The repayment is reversed; its amount is no longer subtracted.</div>
+                            @else
+                                <div class="text-muted">Balance movement details are unavailable for this repayment.</div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+        @if($oldScheduleRows->isNotEmpty() && $recalculatedSchedules->isNotEmpty())
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white">
+                    <h6 class="mb-1 fw-bold">Schedule before and after principal prepayment</h6>
+                    <div class="small text-muted">The future installments on the left were replaced by the recalculated installments on the right.</div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-xl-6">
+                            <h6 class="mb-2">Previous future schedule</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Installment</th>
+                                            <th>Due date</th>
+                                            <th class="text-end">Principal</th>
+                                            <th class="text-end">Interest</th>
+                                            <th class="text-end">Total due</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($oldScheduleRows as $schedule)
+                                            <tr>
+                                                <td>#{{ data_get($schedule, 'installment_number', '—') }}</td>
+                                                <td>{{ data_get($schedule, 'due_date') ? dateFormat(data_get($schedule, 'due_date'), 'd M Y') : '—' }}</td>
+                                                <td class="text-end">{{ number_format((float) data_get($schedule, 'principal_due', 0), 2) }}</td>
+                                                <td class="text-end">{{ number_format((float) data_get($schedule, 'interest_due', 0), 2) }}</td>
+                                                <td class="text-end">{{ number_format((float) data_get($schedule, 'total_due', 0), 2) }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot class="table-light fw-semibold">
+                                        <tr>
+                                            <td colspan="3">Future interest forecast</td>
+                                            <td colspan="2" class="text-end">KES {{ number_format($oldFutureInterestTotal, 2) }}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="col-xl-6">
+                            <h6 class="mb-2">Recalculated future schedule</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Installment</th>
+                                            <th>Due date</th>
+                                            <th class="text-end">Principal</th>
+                                            <th class="text-end">Interest</th>
+                                            <th class="text-end">Total due</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($recalculatedSchedules as $schedule)
+                                            <tr>
+                                                <td>#{{ $schedule->installment_number }} <span class="badge bg-secondary">{{ ucfirst($schedule->status) }}</span></td>
+                                                <td>{{ dateFormat($schedule->due_date, 'd M Y') }}</td>
+                                                <td class="text-end">{{ number_format((float) $schedule->principal_due, 2) }}</td>
+                                                <td class="text-end">{{ number_format((float) $schedule->interest_due, 2) }}</td>
+                                                <td class="text-end">{{ number_format((float) $schedule->total_due, 2) }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot class="table-light fw-semibold">
+                                        <tr>
+                                            <td colspan="3">Future interest forecast</td>
+                                            <td colspan="2" class="text-end">KES {{ number_format($newFutureInterestTotal, 2) }}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-info mt-3 mb-0 py-2">
+                        Future interest forecast changed by
+                        <strong>{{ $newFutureInterestTotal - $oldFutureInterestTotal < 0 ? '−' : '+' }}KES {{ number_format(abs($newFutureInterestTotal - $oldFutureInterestTotal), 2) }}</strong>
+                        when the remaining schedule was rebuilt.
+                    </div>
+                </div>
+            </div>
+        @endif
         {{-- Unallocated Amount --}}
         <div class="card shadow-sm mb-4">
             <div class="card-body">

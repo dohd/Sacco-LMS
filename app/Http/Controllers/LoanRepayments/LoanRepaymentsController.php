@@ -221,9 +221,46 @@ class LoanRepaymentsController extends Controller
             'allocations.reversedBy',
         ]);
 
-        // dd($loanRepayment->recordedBy()->first(), $loanRepayment->recordedBy()->first()->full_name);
+        $loanBalanceBefore = data_get(
+            $loanRepayment->schedule_recalculation_snapshot,
+            'loan_before.total_outstanding_balance'
+        );
+        $recalculatedScheduleIds = data_get(
+            $loanRepayment->schedule_recalculation_snapshot,
+            'created_schedule_ids',
+            []
+        );
+        $recalculatedSchedules = empty($recalculatedScheduleIds)
+            ? collect()
+            : LoanRepaymentSchedule::whereIn('id', $recalculatedScheduleIds)
+                ->orderBy('installment_number')
+                ->get();
+        $loanBalanceAfter = null;
+        if ($loanRepayment->status === 'confirmed') {
+            $nextConfirmedRepayment = LoanRepayment::where('loan_id', $loanRepayment->loan_id)
+                ->where('status', 'confirmed')
+                ->where(function ($query) use ($loanRepayment) {
+                    $query->where('updated_at', '>', $loanRepayment->updated_at)
+                        ->orWhere(function ($query) use ($loanRepayment) {
+                            $query->where('updated_at', $loanRepayment->updated_at)
+                                ->where('id', '>', $loanRepayment->id);
+                        });
+                })
+                ->orderBy('updated_at')
+                ->orderBy('id')
+                ->first();
 
-        return view('loan_repayments.view', compact('loanRepayment'));
+            $loanBalanceAfter = $nextConfirmedRepayment
+                ? data_get($nextConfirmedRepayment->schedule_recalculation_snapshot, 'loan_before.total_outstanding_balance')
+                : optional($loanRepayment->loan)->total_outstanding_balance;
+        }
+
+        return view('loan_repayments.view', compact(
+            'loanRepayment',
+            'loanBalanceBefore',
+            'loanBalanceAfter',
+            'recalculatedSchedules'
+        ));
     }
 
 
@@ -465,7 +502,8 @@ class LoanRepaymentsController extends Controller
                     ->firstOrFail();
 
                 $scheduleSnapshot = $repayment->schedule_recalculation_snapshot;
-                if ($scheduleSnapshot && LoanRepayment::where('loan_id', $loan->id)
+                $hasScheduleRecalculation = !empty($scheduleSnapshot['created_schedule_ids']);
+                if ($hasScheduleRecalculation && LoanRepayment::where('loan_id', $loan->id)
                     ->where('status', 'confirmed')->where('id', '>', $repayment->id)->exists()) {
                     throw ValidationException::withMessages([
                         'repayment' => 'This overpayment changed the remaining schedule. Reverse later confirmed repayments first, then reverse this repayment.',
@@ -476,7 +514,7 @@ class LoanRepaymentsController extends Controller
                         'repayment' => 'A replacement-loan payoff must be reversed together with its replacement disbursement.',
                     ]);
                 }
-                if ($scheduleSnapshot && LoanRepaymentAllocation::whereIn(
+                if ($hasScheduleRecalculation && LoanRepaymentAllocation::whereIn(
                     'loan_repayment_schedule_id',
                     $scheduleSnapshot['created_schedule_ids']
                 )->where('loan_repayment_id', '!=', $repayment->id)->where('status', 'active')->exists()) {
@@ -739,7 +777,7 @@ class LoanRepaymentsController extends Controller
                     'closure_reason' => $isEarlySettlement ? null : $loan->closure_reason,
                 ]);
 
-                if ($scheduleSnapshot) {
+                if ($hasScheduleRecalculation) {
                     $postingService = app(JournalPostingService::class);
                     foreach ($scheduleSnapshot['created_schedule_ids'] as $scheduleId) {
                         $revisedSchedule = LoanRepaymentSchedule::find($scheduleId);
