@@ -63,7 +63,10 @@ class SavingsTransactionsController extends Controller
      */
     public function index()
     {
-        $savingsTranx = SavingsTransaction::whereIn('savings_account_id', $this->visibleAccounts()->select('id'))->latest()->get();
+        $savingsTranx = SavingsTransaction::with('savingsAccount.member')
+            ->whereIn('savings_account_id', $this->visibleAccounts()->select('id'))
+            ->latest()
+            ->get();
 
         return view('savings_transactions.index', compact('savingsTranx'));
     }

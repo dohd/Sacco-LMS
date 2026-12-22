@@ -388,7 +388,7 @@
                         <div class="mb-3">
                             <div class="text-muted small">Member</div>
                             <div class="fw-semibold">
-                                {{ optional(optional($shareTransaction->shareAccount)->member)->name ?? '—' }}
+                                {{ optional(optional($shareTransaction->shareAccount)->member)->full_name ?? '—' }}
                             </div>
                         </div>
                         <div>

@@ -43,7 +43,7 @@ class ShareTransactionsController extends Controller
      */
     public function index()
     {
-        $shareTransactions = ShareTransaction::when(!$this->hasSaccoPermission('confirm-share-transaction'), function ($query) {
+        $shareTransactions = ShareTransaction::with('shareAccount.member')->when(!$this->hasSaccoPermission('confirm-share-transaction'), function ($query) {
             $query->whereHas('shareAccount', function ($account) {
                 $account->whereIn('member_id', \App\Models\Memberships\Member::where('user_id', auth()->id())->select('id'));
             });

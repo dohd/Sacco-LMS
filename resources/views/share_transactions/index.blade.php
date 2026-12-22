@@ -12,6 +12,7 @@
                           <tr>
                             <th>TRANS. NO#</th>
                             <th>ACCOUNT NO#</th>
+                            <th>MEMBER</th>
                             <th>TRANS TYPE</th>
                             <th>DATE</th>
                             <th>AMOUNT</th>
@@ -26,6 +27,7 @@
                                 <tr>
                                     <td scope="row" style="height: {{ $shareTransactions->count() == 1? '80px': '' }}">{{ $row->transaction_number }}</td>
                                     <td>{{ @$row->shareAccount->account_number }}</td>
+                                    <td>{{ @$row->shareAccount->member->full_name ?? '—' }}</td>
                                     <td>{{ $row->transaction_type }}</td>
                                     <td>{{ dateFormat($row->transaction_date)  }}</td>
                                     <td>{{ $row->amount }}</td>
