@@ -17,9 +17,22 @@
             <div class="col-md-4"><strong>Reason</strong><div>{{ $memberExit->reason ?: '—' }}</div></div>
         </div>
         <h5>Savings accounts and clearance</h5>
-        <div class="table-responsive"><table class="table"><thead><tr><th>Account</th><th>Product</th><th>Status</th><th>Ledger balance</th><th>Held</th><th>Exit refund eligible</th></tr></thead><tbody>
+        @php
+            $eligibleAccounts = $accounts->filter(fn ($account) => optional($account->savingsProduct)->refundable_on_member_exit);
+            $eligibleTotal = round((float) $eligibleAccounts->sum(fn ($account) => max(0, (float) $account->ledger_balance)), 2);
+            $heldTotal = round((float) $eligibleAccounts->sum('held_balance'), 2);
+            $excludedTotal = round((float) $accounts->reject(fn ($account) => optional($account->savingsProduct)->refundable_on_member_exit)->sum(fn ($account) => max(0, (float) $account->ledger_balance)), 2);
+        @endphp
+        <div class="row g-3 mb-3">
+            <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted small">Eligible refundable balances</div><strong>KES {{ number_format($eligibleTotal, 2) }}</strong></div></div>
+            <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted small">Held on eligible accounts</div><strong>KES {{ number_format($heldTotal, 2) }}</strong></div></div>
+            <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted small">Balances outside exit refund</div><strong>KES {{ number_format($excludedTotal, 2) }}</strong></div></div>
+        </div>
+        <p class="small text-muted">Refund estimate is the sum of eligible account ledger balances. Clearance requires holds and other outstanding items to be resolved before approval.</p>
+        <div class="table-responsive"><table class="table"><thead><tr><th>Account</th><th>Product</th><th>Status</th><th>Ledger balance</th><th>Held</th><th>Eligible refund</th></tr></thead><tbody>
         @foreach($accounts as $account)
-            <tr><td>{{ $account->account_number }}</td><td>{{ optional($account->savingsProduct)->name ?: '—' }}</td><td>{{ ucfirst($account->status) }}</td><td>KES {{ number_format($account->ledger_balance, 2) }}</td><td>KES {{ number_format($account->held_balance, 2) }}</td><td>{{ optional($account->savingsProduct)->refundable_on_member_exit ? 'Yes' : 'No' }}</td></tr>
+            @php($eligible = optional($account->savingsProduct)->refundable_on_member_exit)
+            <tr><td>{{ $account->account_number }}</td><td>{{ optional($account->savingsProduct)->name ?: '—' }}</td><td>{{ ucfirst($account->status) }}</td><td>KES {{ number_format($account->ledger_balance, 2) }}</td><td>KES {{ number_format($account->held_balance, 2) }}</td><td>{{ $eligible ? 'KES ' . number_format(max(0, (float) $account->ledger_balance), 2) : 'Excluded' }}</td></tr>
         @endforeach
         </tbody></table></div>
 
@@ -47,7 +60,7 @@
                     <div class="col-md-4"><label class="form-label">Bank account number</label><input class="form-control" name="bank_account_number"></div>
                     <div class="col-md-4"><label class="form-label">Cheque number</label><input class="form-control" name="cheque_number"></div>
                 </div>
-                <div class="alert alert-warning mt-3 mb-3">This generates full-balance exit refunds for eligible accounts. Each generated withdrawal must still be approved and paid through the existing savings withdrawal workflow.</div>
+                <div class="alert alert-warning mt-3 mb-3">This will generate {{ $eligibleAccounts->filter(fn ($account) => (float) $account->ledger_balance > 0)->count() }} withdrawal request(s): KES {{ number_format($eligibleTotal, 2) }} total, with no exit deduction. Each request must still be approved and paid through the savings withdrawal workflow.</div>
                 <button class="btn btn-primary" type="submit">Approve Settlement</button>
             </form>
         @endif
