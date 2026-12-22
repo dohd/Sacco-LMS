@@ -34,6 +34,10 @@ class LoanProductsController extends Controller
         $accounts = collect();
         $receivableAccounts = ChartOfAccount::where('account_type', 'asset')
             ->where('is_postable', 1)
+            ->where('is_active', 1)
+            ->where('is_control_account', 0)
+            ->where('is_active', 1)
+            ->where('is_control_account', 0)
             // Sorts rows with a config_key first, then sorts by config_key alphabetically
             ->orderByRaw('CASE WHEN config_key IS NULL THEN 1 ELSE 0 END')
             ->orderBy('config_key', 'asc')
@@ -42,6 +46,7 @@ class LoanProductsController extends Controller
         $expenseAccounts = ChartOfAccount::where('account_type', 'expense')
             ->where('is_postable', 1)
             ->where('is_active', 1)
+            ->where('is_control_account', 0)
             ->orderBy('code')
             ->get();
 
@@ -54,6 +59,10 @@ class LoanProductsController extends Controller
 
         $incomeAccounts  = ChartOfAccount::where('account_type', 'income')
             ->where('is_postable', 1)
+            ->where('is_active', 1)
+            ->where('is_control_account', 0)
+            ->where('is_active', 1)
+            ->where('is_control_account', 0)
             // Sorts rows with a config_key first, then sorts by config_key alphabetically
             ->orderByRaw('CASE WHEN config_key IS NULL THEN 1 ELSE 0 END')
             ->orderBy('config_key', 'asc')
@@ -75,12 +84,12 @@ class LoanProductsController extends Controller
             'name' => ['required', 'string', 'max:255', 'unique:loan_products,name'],
             'description' => ['nullable', 'string'],
 
-            'loan_principal_account_id' => ['required', 'integer'],
-            'interest_receivable_account_id' => ['required', 'integer'],
-            'interest_income_account_id' => ['required', 'integer'],
-            'fee_receivable_account_id' => ['required', 'integer'],
-            'penalty_income_account_id' => ['required', 'integer'],
-            'processing_fee_income_account_id' => ['required', 'integer'],
+            'loan_principal_account_id' => ['required', 'integer', $this->postableAccountRule('asset')],
+            'interest_receivable_account_id' => ['required', 'integer', $this->postableAccountRule('asset')],
+            'interest_income_account_id' => ['required', 'integer', $this->postableAccountRule('income')],
+            'fee_receivable_account_id' => ['required', 'integer', $this->postableAccountRule('asset')],
+            'penalty_income_account_id' => ['required', 'integer', $this->postableAccountRule('income')],
+            'processing_fee_income_account_id' => ['required', 'integer', $this->postableAccountRule('income')],
 
             'minimum_amount' => ['required', 'numeric', 'min:0'],
             'maximum_amount' => ['nullable', 'numeric', 'gt:0'],
@@ -108,7 +117,6 @@ class LoanProductsController extends Controller
             'maximum_active_loans' => ['nullable', 'integer', 'min:0'],
 
             'allows_top_up' => ['nullable', 'boolean'],
-            'allows_refinancing' => ['nullable', 'boolean'],
             'minimum_repaid_percentage_for_top_up' => ['nullable', 'numeric', 'between:0,100'],
 
             'application_fee' => ['nullable', 'numeric', 'min:0'],
@@ -208,7 +216,6 @@ class LoanProductsController extends Controller
                     'maximum_active_loans' => $validated['maximum_active_loans'] ?? null,
 
                     'allows_top_up' => $allowsTopUp,
-                    'allows_refinancing' => $request->boolean('allows_refinancing'),
                     'minimum_repaid_percentage_for_top_up' => $allowsTopUp
                         ? ($validated['minimum_repaid_percentage_for_top_up'] ?? null)
                         : null,
@@ -270,6 +277,7 @@ class LoanProductsController extends Controller
         $expenseAccounts = ChartOfAccount::where('account_type', 'expense')
             ->where('is_postable', 1)
             ->where('is_active', 1)
+            ->where('is_control_account', 0)
             ->orderBy('code')
             ->get();
 
@@ -310,12 +318,12 @@ class LoanProductsController extends Controller
             ],
             'description' => ['nullable', 'string'],
 
-            'loan_principal_account_id' => ['required', 'integer'],
-            'interest_receivable_account_id' => ['required', 'integer'],
-            'interest_income_account_id' => ['required', 'integer'],
-            'fee_receivable_account_id' => ['required', 'integer'],
-            'penalty_income_account_id' => ['required', 'integer'],
-            'processing_fee_income_account_id' => ['required', 'integer'],
+            'loan_principal_account_id' => ['required', 'integer', $this->postableAccountRule('asset')],
+            'interest_receivable_account_id' => ['required', 'integer', $this->postableAccountRule('asset')],
+            'interest_income_account_id' => ['required', 'integer', $this->postableAccountRule('income')],
+            'fee_receivable_account_id' => ['required', 'integer', $this->postableAccountRule('asset')],
+            'penalty_income_account_id' => ['required', 'integer', $this->postableAccountRule('income')],
+            'processing_fee_income_account_id' => ['required', 'integer', $this->postableAccountRule('income')],
 
             'minimum_amount' => ['required', 'numeric', 'min:0'],
             'maximum_amount' => ['nullable', 'numeric', 'gt:0'],
@@ -343,7 +351,6 @@ class LoanProductsController extends Controller
             'maximum_active_loans' => ['nullable', 'integer', 'min:0'],
 
             'allows_top_up' => ['nullable', 'boolean'],
-            'allows_refinancing' => ['nullable', 'boolean'],
             'minimum_repaid_percentage_for_top_up' => ['nullable', 'numeric', 'between:0,100'],
 
             'application_fee' => ['nullable', 'numeric', 'min:0'],
@@ -443,7 +450,6 @@ class LoanProductsController extends Controller
                     'maximum_active_loans' => $validated['maximum_active_loans'] ?? null,
 
                     'allows_top_up' => $allowsTopUp,
-                    'allows_refinancing' => $request->boolean('allows_refinancing'),
                     'minimum_repaid_percentage_for_top_up' => $allowsTopUp
                         ? ($validated['minimum_repaid_percentage_for_top_up'] ?? null)
                         : null,

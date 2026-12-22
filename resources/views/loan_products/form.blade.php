@@ -603,24 +603,6 @@
                             </label>
                         </div>
                     </div>
-                    <div class="col-md-3 mb-3">
-                        <label class="form-label">
-                            Allows Refinancing
-                        </label>
-                        <div class="form-check form-switch mt-2">
-                            <input type="hidden" name="allows_refinancing" value="0">
-                            <input type="checkbox"
-                                   class="form-check-input"
-                                   id="allows_refinancing"
-                                   name="allows_refinancing"
-                                   value="1"
-                                   {{ old('allows_refinancing', $loanProduct->allows_refinancing ?? false) ? 'checked' : '' }}>
-                            <label class="form-check-label"
-                                   for="allows_refinancing">
-                                Yes
-                            </label>
-                        </div>
-                    </div>
                     <div class="col-md-3 mb-3"
                          id="topupPercentageContainer">
                         <label class="form-label">

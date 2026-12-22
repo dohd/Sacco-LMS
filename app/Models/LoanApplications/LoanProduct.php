@@ -16,7 +16,6 @@ class LoanProduct extends Model
     protected $casts = [
         'requires_guarantors' => 'boolean',
         'allows_top_up' => 'boolean',
-        'allows_refinancing' => 'boolean',
         'is_active' => 'boolean',
         'effective_from' => 'date',
         'effective_to' => 'date',

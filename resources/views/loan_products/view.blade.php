@@ -215,10 +215,10 @@
                 </div>
             </div>
 
-            <!-- Top-Up & Refinancing -->
+            <!-- Top-Up -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-dark text-white">
-                    <h5 class="mb-0">Top-Up & Refinancing</h5>
+                    <h5 class="mb-0">Top-Up Settings</h5>
                 </div>
 
                 <div class="card-body">
@@ -227,16 +227,6 @@
                             <small class="text-muted d-block">Allows Top-Up</small>
 
                             @if($loanProduct->allows_top_up)
-                                <span class="badge bg-success">Yes</span>
-                            @else
-                                <span class="badge bg-secondary">No</span>
-                            @endif
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <small class="text-muted d-block">Allows Refinancing</small>
-
-                            @if($loanProduct->allows_refinancing)
                                 <span class="badge bg-success">Yes</span>
                             @else
                                 <span class="badge bg-secondary">No</span>
