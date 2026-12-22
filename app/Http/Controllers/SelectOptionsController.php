@@ -183,6 +183,12 @@ class SelectOptionsController extends Controller
                         'text' => $a->account_number . ' - ' . $memberLabel,
                         'balance' => $a->available_balance ?? $a->ledger_balance ?? 0,
                         'product' => optional($a->savingsProduct)->name,
+                        'ledger_balance' => (float) $a->ledger_balance,
+                        'held_balance' => (float) $a->held_balance,
+                        'product_type' => optional($a->savingsProduct)->product_type,
+                        'premature_withdrawal_allowed' => (bool) optional($a->savingsProduct)->allows_premature_withdrawal,
+                        'premature_penalty_percentage' => (float) optional($a->savingsProduct)->premature_withdrawal_penalty_percentage,
+                        'fixed_deposit_matured' => (bool) $a->fixed_deposit_matured_at || ($a->fixed_deposit_maturity_date && \Carbon\Carbon::parse($a->fixed_deposit_maturity_date)->lte(today())),
                     ];
                 });
                 break;

@@ -151,7 +151,15 @@
                         KES 0.00
                     </strong>
                 </div>
+                <div class="d-flex justify-content-between mb-3">
+                    <span class="text-muted">Estimated premature penalty</span>
+                    <strong id="summaryPenalty">KES 0.00</strong>
+                </div>
                 <hr>
+                <div class="d-flex justify-content-between mb-3">
+                    <span class="text-muted">Estimated net payout</span>
+                    <strong id="summaryNet">KES 0.00</strong>
+                </div>
                 <div class="d-flex justify-content-between">
                     <span class="text-muted">
                         Balance After Withdrawal
@@ -160,6 +168,7 @@
                         KES 0.00
                     </strong>
                 </div>
+                <div id="withdrawalPolicyNote" class="small text-muted mt-3">Select an account to see product withdrawal rules.</div>
             </div>
         </div>
     </div>

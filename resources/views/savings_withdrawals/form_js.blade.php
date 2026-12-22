@@ -31,6 +31,12 @@ $(document).ready(function () {
         var balance = parseFloat(selected.data('balance')) || 0;
         var product = selected.data('product') || '—';
 
+        var productType = selected.data('product_type') || '';
+        var penaltyRate = parseFloat(selected.data('premature_penalty_percentage')) || 0;
+        var matured = String(selected.data('fixed_deposit_matured')) === 'true' || selected.data('fixed_deposit_matured') === 1;
+        $('#withdrawalPolicyNote').text(productType === 'fixed_deposit'
+            ? (matured ? 'Matured fixed deposit: no premature penalty is estimated.' : 'Unmatured fixed deposit: estimated penalty applies to the locked principal portion at ' + penaltyRate + '%.')
+            : 'Standard savings withdrawal: no premature withdrawal penalty.');
         $('#available_balance').text(formatCurrency(balance));
         $('#summaryBalance').text(formatCurrency(balance));
         $('#savings_product').text(product);
@@ -45,17 +51,26 @@ $(document).ready(function () {
      */
     function updateSummary() {
 
-        var balance = parseFloat(
-            $('#savings_account_id option:selected').data('balance')
-        ) || 0;
+        var selected = $('#savings_account_id option:selected');
+        var balance = parseFloat(selected.data('balance')) || 0;
 
         var amount = parseFloat($('#amount').val()) || 0;
 
-        var remaining = balance - amount;
+        var penaltyRate = parseFloat(selected.data('premature_penalty_percentage')) || 0;
+        var isFixedDeposit = (selected.data('product_type') || '') === 'fixed_deposit';
+        var matured = String(selected.data('fixed_deposit_matured')) === 'true' || selected.data('fixed_deposit_matured') === 1;
+        var allowsPremature = String(selected.data('premature_withdrawal_allowed')) === 'true' || selected.data('premature_withdrawal_allowed') === 1;
+        var ledgerBalance = parseFloat(selected.data('ledger_balance')) || balance;
+        var heldBalance = parseFloat(selected.data('held_balance')) || 0;
+        var maxAmount = isFixedDeposit && !matured && allowsPremature ? Math.max(0, ledgerBalance - heldBalance) : balance;
+        var remaining = balance - Math.min(amount, balance);
+        var penalty = isFixedDeposit && !matured ? Math.max(0, amount - balance) * penaltyRate / 100 : 0;
 
         $('#summaryAmount').text(formatCurrency(amount));
+        $('#summaryPenalty').text(formatCurrency(penalty));
+        $('#summaryNet').text(formatCurrency(Math.max(0, amount - penalty)));
 
-        if (remaining < 0) {
+        if (amount > maxAmount) {
 
             $('#summaryRemaining')
                 .text(formatCurrency(remaining))
@@ -65,7 +80,7 @@ $(document).ready(function () {
             $('#balanceWarning')
                 .removeClass('d-none')
                 .text(
-                    'Withdrawal amount exceeds the available balance.'
+                    'Withdrawal amount exceeds the amount permitted by this product\'s withdrawal rules.'
                 );
 
             $('#amount').addClass('is-invalid');
