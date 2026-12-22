@@ -6,12 +6,17 @@
     @include('dividends.allocations.header')
     
     <h1>{{ $allocation->member->full_name }} · {{ $allocation->run->name }}</h1>
-    <p>
-        Balance {{ $allocation->qualifying_share_balance }},
-        gross {{ $allocation->gross_dividend }},
-        deductions {{ $allocation->withholding_tax + $allocation->other_deductions }},
-        net {{ $allocation->net_dividend }} · {{ $allocation->status }}
-    </p>
+    <div class="card mb-3"><div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4"><div class="text-muted small">Qualifying share balance</div><strong>KES {{ number_format($allocation->qualifying_share_balance, 2) }}</strong></div>
+            <div class="col-md-4"><div class="text-muted small">Dividend rate</div><strong>{{ number_format($allocation->dividend_rate, 2) }}%</strong></div>
+            <div class="col-md-4"><div class="text-muted small">Gross dividend</div><strong>KES {{ number_format($allocation->gross_dividend, 2) }}</strong></div>
+            <div class="col-md-4"><div class="text-muted small">Withholding tax</div><strong>KES {{ number_format($allocation->withholding_tax, 2) }}</strong></div>
+            <div class="col-md-4"><div class="text-muted small">Other deductions</div><strong>KES {{ number_format($allocation->other_deductions, 2) }}</strong></div>
+            <div class="col-md-4"><div class="text-muted small">Net dividend</div><strong>KES {{ number_format($allocation->net_dividend, 2) }}</strong></div>
+        </div>
+        <div class="mt-3 text-muted small">Calculation: qualifying share balance × dividend rate; less withholding tax and other deductions. Status: {{ ucfirst($allocation->status) }}.</div>
+    </div></div>
 
     @if ($paymentJournal)
         <p>
