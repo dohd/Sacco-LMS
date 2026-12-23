@@ -331,10 +331,23 @@ class ReportsController extends Controller
                 }
 
                 $loanEvents = (clone $journalBalanceQuery)->whereBetween('e.transaction_date', [$from, $to])
-                    ->select('e.id', 'e.transaction_date as date', 'e.event_type as type', 'e.reference_number as reference', 'e.status')
+                    ->select('e.id', 'e.reversal_of_id', 'e.transaction_date as date', 'e.event_type as type', 'e.reference_number as reference', 'e.status')
                     ->selectRaw('SUM(jl.debit - jl.credit) as balance_change')
-                    ->groupBy('e.id', 'e.transaction_date', 'e.event_type', 'e.reference_number', 'e.status')->get();
+                    ->groupBy('e.id', 'e.reversal_of_id', 'e.transaction_date', 'e.event_type', 'e.reference_number', 'e.status')->get();
+                $eventsById = $loanEvents->keyBy('id');
+                $cancelledJournalPairs = [];
                 foreach ($loanEvents as $event) {
+                    if (!$event->reversal_of_id || !$eventsById->has($event->reversal_of_id)) continue;
+                    $original = $eventsById->get($event->reversal_of_id);
+                    if (abs(round((float) $original->balance_change + (float) $event->balance_change, 2)) < 0.01) {
+                        $cancelledJournalPairs[$event->id] = true;
+                        $cancelledJournalPairs[$original->id] = true;
+                    }
+                }
+                foreach ($loanEvents as $event) {
+                    // When both sides of a reversal fall inside this report range,
+                    // they cancel completely and add no useful member activity.
+                    if (isset($cancelledJournalPairs[$event->id])) continue;
                     $change = round((float) $event->balance_change, 2);
                     if (abs($change) < 0.01) continue;
                     $rows[] = ['date' => $event->date, 'area' => 'Loans', 'account' => 'Loan ' . $loan->loan_number,
